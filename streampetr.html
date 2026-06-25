@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>4 · StreamPETR · Attention Atlas</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+</head>
+<body>
+  <button class="menu-toggle" aria-label="Menu">☰</button>
+  <aside id="sidebar"></aside>
+  <main>
+    <article>
+      <div class="eyebrow">Chapter 4 · 3D Perception</div>
+      <h1>StreamPETR</h1>
+      <p class="lead">
+        <em>“Exploring Object-Centric Temporal Modeling for Efficient Multi-View 3D Object Detection”</em>
+        (Wang et al., 2023). StreamPETR drops the dense BEV grid entirely. It propagates a small set of
+        <strong>object queries</strong> frame-by-frame through a memory queue — long-term temporal modeling
+        at almost zero cost, reaching LiDAR-level accuracy from cameras alone.
+      </p>
+      <div class="pills">
+        <span class="pill">Sparse object queries</span>
+        <span class="pill">Memory queue</span>
+        <span class="pill">Online / streaming</span>
+        <span class="pill">67.6% NDS · 31.7 FPS</span>
+      </div>
+
+      <h2>Three ways to model time</h2>
+      <p>StreamPETR frames the whole field as a choice of <em>what</em> you carry between frames:</p>
+      <table>
+        <thead><tr><th>Paradigm</th><th>Carries</th><th>Cost / limitation</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td>BEV temporal</td><td>dense BEV feature map</td><td>warp is rigid → struggles with moving objects; large receptive field needed</td><td>BEVFormer</td></tr>
+          <tr><td>Perspective temporal</td><td>multi-frame image features</td><td>cross-attn re-aggregates every frame → expensive for long history</td><td>PETRv2</td></tr>
+          <tr><td><strong>Object-centric</strong></td><td><strong>sparse object queries</strong></td><td><strong>tiny memory, models motion naturally</strong></td><td><strong>StreamPETR</strong></td></tr>
+        </tbody>
+      </table>
+      <p>Formally, BEV temporal fuses dense maps recurrently,
+        \( \tilde F_{bev}^{t} = \varphi(\tilde F_{bev}^{t-1}, F_{bev}^{t}) \), which only models <em>static</em>
+        features. StreamPETR instead propagates object features,
+        \( \tilde F_{obj}^{t-1} = \mu(F_{obj}^{t-1}, M) \), where \(\mu\) applies motion attributes \(M\)
+        (relative time \(\Delta t\), velocity \(v\), ego-pose \(E\)) — so a query can be <em>moved</em> to where
+        its object will be.</p>
+
+      <h2>The big idea: object queries as hidden states</h2>
+      <p>In DETR/PETR a fixed set of <strong>object queries</strong> each detect one object by cross-attending to
+        image features. StreamPETR's leap: treat those queries like an RNN's hidden state — the queries that
+        found objects last frame are <strong>kept and propagated</strong> into this frame, carrying identity and
+        motion forward. Only ~256 vectors per frame travel through time, versus a whole 200×200 BEV map.</p>
+
+      <h2>Architecture overview</h2>
+      <figure>
+        <svg viewBox="0 0 720 360" role="img" aria-label="StreamPETR architecture with memory queue and propagation transformer">
+          <!-- memory queue -->
+          <rect x="20" y="20" width="200" height="90" rx="10" fill="#11161d" stroke="#2b3340"/>
+          <text class="dgm-title" x="120" y="42" text-anchor="middle">Memory Queue (N×K)</text>
+          <g>
+            <rect class="dgm-accent3" x="40" y="55" width="22" height="22" rx="4"/>
+            <rect class="dgm-accent3" x="68" y="55" width="22" height="22" rx="4"/>
+            <rect class="dgm-accent2" x="96" y="55" width="22" height="22" rx="4"/>
+            <rect class="dgm-accent" x="124" y="55" width="22" height="22" rx="4"/>
+            <rect class="dgm-box" x="152" y="55" width="22" height="22" rx="4"/>
+          </g>
+          <text class="dgm-text-sm" x="120" y="98" text-anchor="middle">FIFO: stores top-K object queries / frame</text>
+
+          <!-- image encoder -->
+          <rect class="dgm-box" x="20" y="160" width="200" height="70" rx="10"/>
+          <text class="dgm-text-sm" x="120" y="188" text-anchor="middle">Current multi-view images</text>
+          <text class="dgm-text-sm" x="120" y="208" text-anchor="middle">→ 2D backbone → image feats</text>
+
+          <!-- propagation transformer -->
+          <rect class="dgm-accent" x="300" y="60" width="180" height="200" rx="12"/>
+          <text class="dgm-title" x="390" y="84" text-anchor="middle">Propagation</text>
+          <text class="dgm-title" x="390" y="102" text-anchor="middle">Transformer ×6</text>
+          <rect class="dgm-box" x="318" y="120" width="144" height="34" rx="6"/>
+          <text class="dgm-text-sm" x="390" y="141" text-anchor="middle">Motion-aware LN (MLN)</text>
+          <rect class="dgm-box" x="318" y="162" width="144" height="34" rx="6"/>
+          <text class="dgm-text-sm" x="390" y="183" text-anchor="middle">Hybrid Attention</text>
+          <rect class="dgm-box" x="318" y="204" width="144" height="34" rx="6"/>
+          <text class="dgm-text-sm" x="390" y="225" text-anchor="middle">Cross-Attn (3D PE)</text>
+
+          <!-- outputs -->
+          <rect class="dgm-accent2" x="560" y="80" width="140" height="50" rx="10"/>
+          <text class="dgm-text-sm" x="630" y="102" text-anchor="middle">Detections</text>
+          <text class="dgm-text-sm" x="630" y="120" text-anchor="middle">(3D boxes, t)</text>
+          <rect class="dgm-box" x="560" y="170" width="140" height="50" rx="10"/>
+          <text class="dgm-text-sm" x="630" y="192" text-anchor="middle">Top-K queries</text>
+          <text class="dgm-text-sm" x="630" y="210" text-anchor="middle">→ push to memory</text>
+
+          <!-- arrows -->
+          <path class="dgm-line" d="M220 70 L260 70 L260 130 L300 130"/>
+          <text class="dgm-text-sm" x="250" y="60" text-anchor="middle">propagated Q</text>
+          <path class="dgm-line" d="M220 195 L300 220"/>
+          <path class="dgm-line-accent" d="M390 60 L390 50 L630 50 L630 80" stroke-dasharray="0"/>
+          <path class="dgm-line" d="M480 110 L560 105"/>
+          <path class="dgm-line" d="M480 195 L560 195"/>
+          <!-- recurrent push -->
+          <path class="dgm-line-accent" d="M630 220 L630 300 L120 300 L120 110" stroke-dasharray="5 3"/>
+          <text class="dgm-text-sm" x="380" y="318" text-anchor="middle">recurrent: top-K foreground queries flow back into the queue (FIFO)</text>
+        </svg>
+        <figcaption>StreamPETR = image encoder + memory queue + propagation transformer. Each frame, queries
+          interact with history queries and image features, then the best ones are pushed back into the queue.</figcaption>
+      </figure>
+
+      <h2>① The memory queue</h2>
+      <p>A FIFO buffer of size \(N \times K\) — by default \(N=4\) frames, \(K=256\) objects per frame. After a
+        configurable interval \(\tau\), the <strong>top-K queries by classification score</strong> (the likely
+        foreground objects) are stored along with their context embedding \(Q_c\), center \(Q_p\), velocity
+        \(v\), relative time \(\Delta t\), and ego-pose \(E\). Oldest frame is discarded. This is what carries
+        long-term history — cheaply, because it's only foreground objects, not a dense map.</p>
+
+      <h2>② Motion-aware layer normalization (MLN)</h2>
+      <p>Stored objects were detected in a <em>past</em> ego frame and may have <em>moved</em>. MLN fixes both:</p>
+      <p><strong>(a) Geometric alignment.</strong> The stored 3D centers are transformed into the current ego
+        frame using the ego-pose change:</p>
+      <p>$$ E_{t-1}^{t} = (E_t)^{-1}\, E_{t-1}, \qquad \tilde Q_p^{\,t} = E_{t-1}^{t}\, Q_p^{\,t-1} $$</p>
+      <p><strong>(b) Implicit motion encoding.</strong> The motion attributes (ego transform \(E_{t-1}^t\),
+        velocity \(v\), time gap \(\Delta t\)) are flattened and fed through linear layers to produce the affine
+        parameters of a <em>conditional</em> LayerNorm — the network's default scale/shift is replaced by
+        motion-derived \(\gamma, \beta\):</p>
+      <p>$$ \text{MLN}(x) = \gamma(M) \odot \frac{x - \mu}{\sigma} + \beta(M),\qquad M = [\,E_{t-1}^{t},\, v,\, \Delta t\,] $$</p>
+      <div class="callout">
+        <span class="tag">Why conditional LN?</span>
+        Instead of hard-coding a linear motion model, MLN lets the network <em>learn</em> how motion attributes
+        should reshape each query's features — borrowed from conditional generation (FiLM / AdaLN). It moves a
+        query's representation toward where its object now is.
+      </div>
+
+      <h2>③ The propagation transformer</h2>
+      <p>Six layers, each with three parts:</p>
+      <ol>
+        <li><strong>MLN</strong> — applied to the memory queries to motion-compensate them (above).</li>
+        <li><strong>Hybrid attention</strong> — replaces vanilla self-attention. Current queries attend to both
+          each other <em>and</em> the propagated memory queries, doing temporal modeling and suppressing
+          duplicate detections in one step.</li>
+        <li><strong>Cross-attention</strong> — current queries read the multi-view image features. PETR's
+          <strong>3D position embedding (3D PE)</strong> is added to image features so 2D pixels carry their 3D
+          ray geometry, letting a query match the right pixels without explicit projection.</li>
+      </ol>
+
+      <h2>Object-centric vs. BEV temporal, side by side</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>BEVFormer (BEV temporal)</h3>
+          <p>Warps a dense BEV map each frame. Rigid warp assumes the world is static → moving objects smear;
+             needs a large receptive field to recover them.</p>
+        </div>
+        <div class="card">
+          <h3>StreamPETR (object-centric)</h3>
+          <p>Moves individual object queries by their own velocity. Motion is first-class, memory is tiny
+             (~KB), and history can stretch over many frames.</p>
+        </div>
+      </div>
+
+      <h2>Pseudo-code for the streaming loop</h2>
+      <div class="code-label">PyTorch-style · StreamPETR per-frame inference (conceptual)</div>
+      <pre><code class="language-python">memory = MemoryQueue(n_frames=4, k=256)   # FIFO of object queries + motion attrs
+
+def step(images, ego_pose, dt):
+    img_feats = backbone(images)                 # multi-view 2D features
+    img_feats = img_feats + pos_embed_3d(images) # PETR 3D position embedding
+
+    init_q = learnable_queries()                 # fresh queries for new objects
+    mem_q  = memory.read()                        # propagated history queries
+
+    # motion-compensate history into the current ego frame
+    mem_q = motion_aware_ln(mem_q, ego_motion=ego_pose, velocity=mem_q.vel, dt=dt)
+
+    queries = concat(init_q, mem_q)
+    for layer in propagation_transformer:        # x6
+        queries = layer.hybrid_attention(queries, mem_q)      # temporal + dedup
+        queries = layer.cross_attention(queries, img_feats)   # read images (3D PE)
+        queries = layer.ffn(queries)
+
+    boxes, scores = det_head(queries)            # 3D boxes for this frame
+
+    topk = select_topk_foreground(queries, scores, k=256)
+    memory.push(topk, center=topk.center, vel=topk.vel,
+                ego=ego_pose, dt=dt)             # recurrent update
+    return boxes
+</code></pre>
+
+      <div class="callout tip">
+        <span class="tag">Key takeaways</span>
+        StreamPETR shows you don't need a dense intermediate (BEV) for temporal modeling. Carrying a few
+        <strong>object queries</strong> through a <strong>memory queue</strong>, motion-compensated by
+        <strong>MLN</strong> and fused by a <strong>propagation transformer</strong>, gives long-term context
+        with negligible compute — the first camera-only online method to rival LiDAR on nuScenes.
+      </div>
+
+      <div class="page-nav">
+        <a href="bevformer.html"><span>← Previous</span> 3 · BEVFormer</a>
+        <a class="next" href="resources.html"><span>Next →</span> Resources &amp; Glossary</a>
+      </div>
+    </article>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

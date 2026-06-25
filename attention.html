@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2 · Attention Mechanisms · Attention Atlas</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+</head>
+<body>
+  <button class="menu-toggle" aria-label="Menu">☰</button>
+  <aside id="sidebar"></aside>
+  <main>
+    <article>
+      <div class="eyebrow">Chapter 2 · Foundations</div>
+      <h1>Attention Mechanisms, Zoomed In</h1>
+      <p class="lead">
+        "Attention" is one idea with many costumes. Here we build it from scratch, then walk the family tree —
+        self, cross, masked, multi-head — and finish with the <strong>efficient variants</strong> that make
+        vision and 3D perception tractable. Deformable attention in particular is the engine inside BEVFormer
+        and StreamPETR.
+      </p>
+
+      <h2>The core: scaled dot-product attention</h2>
+      <p>Every token emits three projections of itself:</p>
+      <ul>
+        <li><strong>Query (Q)</strong> — “what am I looking for?”</li>
+        <li><strong>Key (K)</strong> — “what do I offer?”</li>
+        <li><strong>Value (V)</strong> — “what I'll actually hand over if chosen.”</li>
+      </ul>
+      <p>$$ \text{Attention}(Q,K,V) = \underbrace{\text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)}_{\text{attention weights } A}\, V $$</p>
+      <p>The dot product \(QK^\top\) scores how well each query matches each key; dividing by \(\sqrt{d_k}\)
+        keeps the scores from exploding as dimension grows (which would saturate the softmax). The softmax
+        turns scores into a probability distribution, and we take a weighted average of the values.</p>
+
+      <figure>
+        <svg viewBox="0 0 700 230" role="img" aria-label="Scaled dot-product attention dataflow">
+          <rect class="dgm-accent" x="20" y="90" width="70" height="40" rx="8"/><text class="dgm-text" x="55" y="115" text-anchor="middle">Q</text>
+          <rect class="dgm-accent" x="20" y="20" width="70" height="40" rx="8"/><text class="dgm-text" x="55" y="45" text-anchor="middle">K</text>
+          <rect class="dgm-accent2" x="20" y="160" width="70" height="40" rx="8"/><text class="dgm-text" x="55" y="185" text-anchor="middle">V</text>
+
+          <rect class="dgm-box" x="150" y="55" width="90" height="40" rx="8"/><text class="dgm-text-sm" x="195" y="79" text-anchor="middle">MatMul QKᵀ</text>
+          <rect class="dgm-box" x="280" y="55" width="80" height="40" rx="8"/><text class="dgm-text-sm" x="320" y="79" text-anchor="middle">÷ √dₖ</text>
+          <rect class="dgm-box" x="400" y="55" width="90" height="40" rx="8"/><text class="dgm-text-sm" x="445" y="79" text-anchor="middle">softmax</text>
+          <rect class="dgm-box" x="530" y="105" width="90" height="40" rx="8"/><text class="dgm-text-sm" x="575" y="129" text-anchor="middle">MatMul · V</text>
+          <rect class="dgm-accent3" x="640" y="105" width="50" height="40" rx="8"/><text class="dgm-text" x="665" y="129" text-anchor="middle">out</text>
+
+          <path class="dgm-line" d="M90 40 L120 40 L120 75 L150 75"/>
+          <path class="dgm-line" d="M90 110 L120 110 L120 75"/>
+          <path class="dgm-line" d="M240 75 L280 75"/>
+          <path class="dgm-line" d="M360 75 L400 75"/>
+          <path class="dgm-line" d="M490 75 L510 75 L510 125 L530 125"/>
+          <path class="dgm-line" d="M90 180 L510 180 L510 125"/>
+          <path class="dgm-line" d="M620 125 L640 125"/>
+        </svg>
+        <figcaption>Q·Kᵀ → scale → softmax → weighted sum of V. The softmax row is the “attention map”.</figcaption>
+      </figure>
+
+      <div class="code-label">PyTorch · scaled dot-product attention</div>
+      <pre><code class="language-python">import torch, torch.nn.functional as F
+
+def attention(q, k, v, mask=None):
+    # q,k,v: (..., seq, d_k)
+    d_k = q.size(-1)
+    scores = q @ k.transpose(-2, -1) / d_k ** 0.5      # (..., seq_q, seq_k)
+    if mask is not None:
+        scores = scores.masked_fill(mask == 0, float("-inf"))
+    weights = scores.softmax(dim=-1)                   # rows sum to 1
+    return weights @ v, weights                        # output, attention map
+
+# Or just use the fused, FlashAttention-backed kernel:
+# out = F.scaled_dot_product_attention(q, k, v, attn_mask=mask)
+</code></pre>
+
+      <h2>Multi-head attention</h2>
+      <p>One attention map can only express one “relationship.” <strong>Multi-head</strong> attention runs
+        <code>h</code> attentions in parallel, each in a lower-dimensional subspace, so different heads can
+        specialise (one tracks syntax, another tracks coreference, etc.). Results are concatenated and
+        projected back:</p>
+      <p>$$ \text{MultiHead}(Q,K,V) = \text{Concat}(\text{head}_1,\dots,\text{head}_h)\,W^O,\quad
+            \text{head}_i = \text{Attention}(QW_i^Q, KW_i^K, VW_i^V) $$</p>
+
+      <figure>
+        <svg viewBox="0 0 620 170" role="img" aria-label="Multi-head attention splits into heads then concatenates">
+          <rect class="dgm-accent" x="20" y="65" width="80" height="40" rx="8"/><text class="dgm-text-sm" x="60" y="89" text-anchor="middle">Q,K,V</text>
+          <rect class="dgm-box" x="160" y="15" width="90" height="34" rx="8"/><text class="dgm-text-sm" x="205" y="37" text-anchor="middle">head 1</text>
+          <rect class="dgm-box" x="160" y="68" width="90" height="34" rx="8"/><text class="dgm-text-sm" x="205" y="90" text-anchor="middle">head 2</text>
+          <rect class="dgm-box" x="160" y="121" width="90" height="34" rx="8"/><text class="dgm-text-sm" x="205" y="143" text-anchor="middle">head h</text>
+          <rect class="dgm-accent2" x="330" y="65" width="100" height="40" rx="8"/><text class="dgm-text-sm" x="380" y="89" text-anchor="middle">Concat</text>
+          <rect class="dgm-accent3" x="470" y="65" width="100" height="40" rx="8"/><text class="dgm-text-sm" x="520" y="89" text-anchor="middle">Linear Wᴼ</text>
+          <path class="dgm-line" d="M100 85 L150 32 M100 85 L160 85 M100 85 L150 138"/>
+          <path class="dgm-line" d="M250 32 L300 85 M250 85 L330 85 M250 138 L300 85"/>
+          <path class="dgm-line" d="M430 85 L470 85"/>
+        </svg>
+        <figcaption>Project into h subspaces, attend independently, concatenate, project out. BEVFormer/StreamPETR use 8 heads.</figcaption>
+      </figure>
+
+      <h2>Self-attention vs. cross-attention</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Self-attention</h3>
+          <p>Q, K, V all come from the <strong>same</strong> sequence. Tokens contextualise each other.
+             Used in every encoder layer, and (masked) in decoders.</p>
+          <p style="color:var(--text-dim)"><code>attn(X, X, X)</code></p>
+        </div>
+        <div class="card">
+          <h3>Cross-attention</h3>
+          <p>Q comes from one sequence, K/V from <strong>another</strong>. This is how a decoder reads the
+             encoder, and how <em>object queries</em> read image features in DETR / StreamPETR.</p>
+          <p style="color:var(--text-dim)"><code>attn(queries, feats, feats)</code></p>
+        </div>
+      </div>
+      <div class="callout">
+        <span class="tag">Remember this for Chapter 3 &amp; 4</span>
+        In 3D perception the “queries” become <strong>learnable objects</strong> (DETR/StreamPETR) or a
+        <strong>BEV grid</strong> (BEVFormer), and the keys/values are <strong>image features from
+        multiple cameras</strong>. The mechanism is identical — only the source of Q/K/V changes.
+      </div>
+
+      <h2>Masked (causal) attention</h2>
+      <p>In autoregressive generation a token must not see the future. A triangular mask sets future scores
+        to \(-\infty\) before the softmax, so they get zero weight.</p>
+      <div class="code-label">PyTorch · causal mask</div>
+      <pre><code class="language-python">seq = 5
+mask = torch.tril(torch.ones(seq, seq))   # lower-triangular 1s
+# position i can attend to j only if j <= i
+# scores.masked_fill(mask == 0, -inf) -> softmax zeros out the future
+</code></pre>
+
+      <h2>The efficiency problem</h2>
+      <p>Full attention is \(O(n^2)\). A single 1600×900 camera image at stride 16 is ~5,600 tokens
+        <em>per view</em>, times 6 cameras, times a temporal window — global attention is hopeless. The
+        field responded with cheaper variants. Three matter for this site:</p>
+
+      <h3>1 · Deformable attention <span style="color:var(--text-dim);font-weight:400">(the key one)</span></h3>
+      <p>Instead of attending to <em>all</em> keys, each query predicts a handful of
+        <strong>sampling offsets</strong> around a reference point and attends only to those few locations,
+        with learned weights. Cost drops from \(O(n^2)\) to \(O(n \cdot K)\) with \(K\) tiny (e.g. 4–8).</p>
+      <p>From Deformable DETR (the formulation BEVFormer cites directly):</p>
+      <p>$$ \text{DeformAttn}(q, p, x) = \sum_{i=1}^{H} W_i \sum_{j=1}^{K} A_{ij}\, W_i'\, x\big(p + \Delta p_{ij}\big) $$</p>
+      <ul>
+        <li>\(q\) = query, \(p\) = its 2D reference point, \(x\) = feature map.</li>
+        <li>\(\Delta p_{ij}\) = learned sampling offset (so the model <em>looks where it wants</em>).</li>
+        <li>\(A_{ij}\) = learned attention weight, \(\sum_j A_{ij}=1\). No softmax over all keys needed.</li>
+        <li>\(x(p+\Delta p)\) is read by <strong>bilinear interpolation</strong> (sub-pixel sampling).</li>
+      </ul>
+
+      <figure>
+        <svg viewBox="0 0 640 240" role="img" aria-label="Deformable attention samples a few points around a reference">
+          <!-- grid -->
+          <g stroke="#2b3340" stroke-width="1">
+            <rect x="40" y="30" width="300" height="180" fill="#11161d"/>
+            <line x1="100" y1="30" x2="100" y2="210"/><line x1="160" y1="30" x2="160" y2="210"/>
+            <line x1="220" y1="30" x2="220" y2="210"/><line x1="280" y1="30" x2="280" y2="210"/>
+            <line x1="40" y1="90" x2="340" y2="90"/><line x1="40" y1="150" x2="340" y2="150"/>
+          </g>
+          <text class="dgm-text-sm" x="190" y="226" text-anchor="middle">feature map x</text>
+          <!-- reference point -->
+          <circle cx="190" cy="120" r="6" fill="#6ea8fe"/>
+          <text class="dgm-text-sm" x="190" y="108" text-anchor="middle">reference p</text>
+          <!-- sampled points -->
+          <circle cx="120" cy="70" r="5" fill="#7ee7c7"/>
+          <circle cx="250" cy="85" r="5" fill="#7ee7c7"/>
+          <circle cx="150" cy="175" r="5" fill="#7ee7c7"/>
+          <circle cx="285" cy="160" r="5" fill="#7ee7c7"/>
+          <path class="dgm-line-accent" d="M190 120 L120 70" stroke-dasharray="3 2"/>
+          <path class="dgm-line-accent" d="M190 120 L250 85" stroke-dasharray="3 2"/>
+          <path class="dgm-line-accent" d="M190 120 L150 175" stroke-dasharray="3 2"/>
+          <path class="dgm-line-accent" d="M190 120 L285 160" stroke-dasharray="3 2"/>
+          <!-- side note -->
+          <rect class="dgm-box" x="400" y="70" width="210" height="100" rx="10"/>
+          <text class="dgm-text" x="505" y="98" text-anchor="middle">query predicts:</text>
+          <text class="dgm-text-sm" x="505" y="122" text-anchor="middle">• K offsets Δp (where to look)</text>
+          <text class="dgm-text-sm" x="505" y="142" text-anchor="middle">• K weights A (how much)</text>
+          <text class="dgm-text-sm" x="505" y="162" text-anchor="middle">→ weighted sum, O(K) not O(n)</text>
+        </svg>
+        <figcaption>Deformable attention: a query samples only K points (green) near its reference (blue),
+          at learned offsets, via bilinear interpolation.</figcaption>
+      </figure>
+
+      <div class="code-label">PyTorch · deformable sampling, conceptually</div>
+      <pre><code class="language-python">import torch, torch.nn.functional as F
+
+def deformable_sample(feat, ref_pts, offsets, weights):
+    """
+    feat:    (B, C, H, W)        image feature map
+    ref_pts: (B, Q, 2)           reference point per query, in [-1, 1]
+    offsets: (B, Q, K, 2)        learned sampling offsets
+    weights: (B, Q, K)           learned attention weights (sum to 1 over K)
+    returns: (B, Q, C)           aggregated feature per query
+    """
+    B, C, H, W = feat.shape
+    K = offsets.size(2)
+    # locations to sample = reference + offset, shaped for grid_sample
+    loc = (ref_pts[:, :, None, :] + offsets)            # (B, Q, K, 2)
+    grid = loc.view(B, -1, 1, 2)                         # (B, Q*K, 1, 2)
+    sampled = F.grid_sample(feat, grid, mode="bilinear",
+                            align_corners=False)         # (B, C, Q*K, 1)
+    sampled = sampled.view(B, C, -1, K)                  # (B, C, Q, K)
+    out = (sampled * weights[:, None]).sum(-1)           # weight & sum over K
+    return out.permute(0, 2, 1)                          # (B, Q, C)
+</code></pre>
+      <div class="callout tip">
+        <span class="tag">Why this matters</span>
+        Deformable attention is exactly how <strong>BEVFormer's spatial cross-attention</strong> lets each BEV
+        cell sample only the camera pixels it projects to, and how its <strong>temporal self-attention</strong>
+        samples the previous BEV map — turning an impossible \(O(n^2)\) problem into a cheap one.
+      </div>
+
+      <h3>2 · Windowed / local attention (Swin)</h3>
+      <p>Restrict attention to non-overlapping local windows, then <em>shift</em> the windows in the next
+        layer so information leaks across boundaries. Cost becomes linear in image size. Common as a
+        backbone (Swin Transformer) feeding 3D detectors.</p>
+
+      <h3>3 · Linear &amp; FlashAttention</h3>
+      <p><strong>Linear attention</strong> reorders the math (kernel feature maps) so cost is \(O(n)\)
+        instead of \(O(n^2)\). <strong>FlashAttention</strong> keeps exact softmax attention but computes it
+        in tiles that stay in fast SRAM, never materialising the full \(n\times n\) matrix — same result,
+        far less memory. In PyTorch it's automatic via <code>F.scaled_dot_product_attention</code>.</p>
+
+      <h2>Cheat-sheet</h2>
+      <table>
+        <thead><tr><th>Variant</th><th>Idea</th><th>Cost</th><th>Where you'll see it</th></tr></thead>
+        <tbody>
+          <tr><td>Scaled dot-product</td><td>all-pairs softmax</td><td>O(n²)</td><td>everywhere (the base)</td></tr>
+          <tr><td>Multi-head</td><td>parallel subspaces</td><td>O(n²)</td><td>every Transformer</td></tr>
+          <tr><td>Cross-attention</td><td>Q≠K/V source</td><td>O(n·m)</td><td>DETR, StreamPETR decoder</td></tr>
+          <tr><td>Deformable</td><td>sample K points</td><td>O(n·K)</td><td><strong>BEVFormer, StreamPETR</strong></td></tr>
+          <tr><td>Windowed (Swin)</td><td>local windows</td><td>O(n·w)</td><td>vision backbones</td></tr>
+          <tr><td>FlashAttention</td><td>tiled exact softmax</td><td>O(n²) time, O(n) mem</td><td>fast training/inference</td></tr>
+        </tbody>
+      </table>
+
+      <div class="page-nav">
+        <a href="transformer.html"><span>← Previous</span> 1 · Transformer Architecture</a>
+        <a class="next" href="bevformer.html"><span>Next →</span> 3 · BEVFormer</a>
+      </div>
+    </article>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

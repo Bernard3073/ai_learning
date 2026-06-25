@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resources &amp; Glossary · Attention Atlas</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+</head>
+<body>
+  <button class="menu-toggle" aria-label="Menu">☰</button>
+  <aside id="sidebar"></aside>
+  <main>
+    <article>
+      <div class="eyebrow">Appendix</div>
+      <h1>Resources &amp; Glossary</h1>
+      <p class="lead">Papers to read next, and a quick-reference for the jargon used throughout this site.</p>
+
+      <h2>Primary papers</h2>
+      <div class="card">
+        <h3>Attention Is All You Need</h3>
+        <p>Vaswani et al., 2017 · <a href="https://arxiv.org/abs/1706.03762">arXiv:1706.03762</a><br>
+        The original Transformer.</p>
+      </div>
+      <div class="card">
+        <h3>Deformable DETR</h3>
+        <p>Zhu et al., 2020 · <a href="https://arxiv.org/abs/2010.04159">arXiv:2010.04159</a><br>
+        Deformable attention + object queries for detection — the mechanism BEVFormer &amp; StreamPETR reuse.</p>
+      </div>
+      <div class="card">
+        <h3>DETR3D &amp; PETR</h3>
+        <p>Wang et al., 2021 (<a href="https://arxiv.org/abs/2110.06922">DETR3D</a>) ·
+           Liu et al., 2022 (<a href="https://arxiv.org/abs/2203.05625">PETR</a>)<br>
+        Sparse 3D object queries and 3D position embedding — StreamPETR's foundation.</p>
+      </div>
+      <div class="card">
+        <h3>BEVFormer</h3>
+        <p>Li et al., 2022 · <a href="https://arxiv.org/abs/2203.17270">arXiv:2203.17270</a> ·
+           <a href="https://github.com/fundamentalvision/BEVFormer">code</a><br>
+        Spatiotemporal transformer for BEV. (Local copy: <a href="BEV%20former.pdf">BEV former.pdf</a>)</p>
+      </div>
+      <div class="card">
+        <h3>StreamPETR</h3>
+        <p>Wang et al., 2023 · <a href="https://arxiv.org/abs/2303.11926">arXiv:2303.11926</a> ·
+           <a href="https://github.com/exiawsh/StreamPETR">code</a><br>
+        Object-centric temporal modeling. (Local copy: <a href="StreamPETR.pdf">StreamPETR.pdf</a>)</p>
+      </div>
+
+      <h2>Glossary</h2>
+      <table>
+        <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td>Q / K / V</td><td>Query, Key, Value — the three learned projections every token emits for attention.</td></tr>
+          <tr><td>d_model</td><td>The model's embedding/feature width.</td></tr>
+          <tr><td>Multi-head</td><td>Running several attention operations in parallel subspaces.</td></tr>
+          <tr><td>Self / Cross attention</td><td>Q,K,V from the same sequence / from different sequences.</td></tr>
+          <tr><td>Deformable attention</td><td>Attend to a few learned sampling points around a reference, not all keys. O(n·K).</td></tr>
+          <tr><td>Object query</td><td>A learnable vector that learns to detect one object (DETR family).</td></tr>
+          <tr><td>BEV</td><td>Bird's-Eye-View — the top-down 2D plane around the ego vehicle.</td></tr>
+          <tr><td>BEV query</td><td>A learnable feature for one cell of the BEV grid (BEVFormer).</td></tr>
+          <tr><td>Reference point</td><td>The 2D/3D location a query is anchored to before sampling.</td></tr>
+          <tr><td>Spatial cross-attention</td><td>BEV queries pulling features from the camera views they project into.</td></tr>
+          <tr><td>Temporal self-attention</td><td>BEV queries attending to the previous (aligned) BEV frame.</td></tr>
+          <tr><td>Ego-motion alignment</td><td>Warping past features so a static world point stays at the same coordinate.</td></tr>
+          <tr><td>Memory queue</td><td>FIFO buffer of past object queries (StreamPETR), the temporal carrier.</td></tr>
+          <tr><td>MLN</td><td>Motion-aware Layer Normalization — conditional LN driven by motion attributes.</td></tr>
+          <tr><td>3D PE</td><td>3D Position Embedding (PETR) — encodes each pixel's 3D ray into the feature.</td></tr>
+          <tr><td>NDS</td><td>nuScenes Detection Score — the benchmark's combined detection metric.</td></tr>
+          <tr><td>FlashAttention</td><td>Exact attention computed in tiles to save memory; default in modern PyTorch.</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Suggested order</h2>
+      <ol>
+        <li>Transformer → 2. Attention (esp. deformable) → 3. Deformable DETR → 4. DETR3D / PETR →
+            5. BEVFormer → 6. StreamPETR.</li>
+      </ol>
+
+      <div class="page-nav">
+        <a href="streampetr.html"><span>← Previous</span> 4 · StreamPETR</a>
+        <a class="next" href="index.html"><span>Back to →</span> Home / Overview</a>
+      </div>
+    </article>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

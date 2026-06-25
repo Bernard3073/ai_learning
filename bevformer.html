@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3 · BEVFormer · Attention Atlas</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+</head>
+<body>
+  <button class="menu-toggle" aria-label="Menu">☰</button>
+  <aside id="sidebar"></aside>
+  <main>
+    <article>
+      <div class="eyebrow">Chapter 3 · 3D Perception</div>
+      <h1>BEVFormer</h1>
+      <p class="lead">
+        <em>“Learning Bird's-Eye-View Representation from Multi-Camera Images via Spatiotemporal
+        Transformers”</em> (Li et al., 2022). BEVFormer turns 6 surround-view camera images into a single
+        unified <strong>Bird's-Eye-View (BEV)</strong> feature map using attention — no depth estimation
+        required — and reuses it for 3D detection and map segmentation.
+      </p>
+      <div class="pills">
+        <span class="pill">Multi-camera → BEV</span>
+        <span class="pill">Deformable attention</span>
+        <span class="pill">Spatiotemporal</span>
+        <span class="pill">nuScenes 56.9% NDS</span>
+      </div>
+
+      <h2>The problem it solves</h2>
+      <p>Autonomous driving needs a top-down map of the world, but cameras give 2D perspective images. The
+        classic fix is to <strong>estimate depth</strong> and lift pixels into 3D (Lift-Splat) — but depth is
+        error-prone and those errors compound. BEVFormer's insight: don't predict depth at all. Instead, let a
+        grid of <strong>BEV queries</strong> reach into the images and <em>pull</em> the features they need via
+        attention, learning the geometry implicitly.</p>
+
+      <h2>Three key designs</h2>
+      <div class="grid">
+        <div class="card"><h3>① BEV Queries</h3><p>A learnable grid \(Q \in \mathbb{R}^{H\times W\times C}\)
+          (e.g. 200×200). Each cell owns a patch of the real world around the ego car.</p></div>
+        <div class="card"><h3>② Spatial Cross-Attention</h3><p>Each BEV cell samples features from the camera
+          views it projects into — gathering <em>space</em>.</p></div>
+        <div class="card"><h3>③ Temporal Self-Attention</h3><p>Each BEV cell attends to the
+          <em>previous</em> frame's BEV map — gathering <em>time</em>, RNN-style.</p></div>
+      </div>
+
+      <h2>Overall architecture</h2>
+      <figure>
+        <svg viewBox="0 0 720 430" role="img" aria-label="BEVFormer overall architecture">
+          <!-- inputs -->
+          <rect class="dgm-box" x="20" y="180" width="120" height="70" rx="8"/>
+          <text class="dgm-text-sm" x="80" y="208" text-anchor="middle">6 camera</text>
+          <text class="dgm-text-sm" x="80" y="226" text-anchor="middle">images (t)</text>
+          <rect class="dgm-accent" x="170" y="185" width="90" height="60" rx="8"/>
+          <text class="dgm-text-sm" x="215" y="212" text-anchor="middle">Backbone</text>
+          <text class="dgm-text-sm" x="215" y="228" text-anchor="middle">ResNet/V2-99</text>
+          <text class="dgm-text-sm" x="215" y="262" text-anchor="middle">multi-cam feats Fₜ</text>
+
+          <!-- encoder layer box -->
+          <rect x="300" y="40" width="250" height="350" rx="12" fill="#11161d" stroke="#2b3340"/>
+          <text class="dgm-title" x="425" y="62" text-anchor="middle">Encoder layer ×6</text>
+
+          <rect class="dgm-accent3" x="320" y="320" width="210" height="44" rx="8"/>
+          <text class="dgm-text-sm" x="425" y="340" text-anchor="middle">Temporal Self-Attention</text>
+          <text class="dgm-text-sm" x="425" y="356" text-anchor="middle">(BEV queries × history Bₜ₋₁)</text>
+          <rect class="dgm-box" x="320" y="280" width="210" height="28" rx="8"/>
+          <text class="dgm-text-sm" x="425" y="298" text-anchor="middle">Add &amp; Norm</text>
+
+          <rect class="dgm-accent2" x="320" y="220" width="210" height="44" rx="8"/>
+          <text class="dgm-text-sm" x="425" y="240" text-anchor="middle">Spatial Cross-Attention</text>
+          <text class="dgm-text-sm" x="425" y="256" text-anchor="middle">(BEV queries × image feats Fₜ)</text>
+          <rect class="dgm-box" x="320" y="180" width="210" height="28" rx="8"/>
+          <text class="dgm-text-sm" x="425" y="198" text-anchor="middle">Add &amp; Norm</text>
+
+          <rect class="dgm-box" x="320" y="130" width="210" height="34" rx="8"/>
+          <text class="dgm-text-sm" x="425" y="151" text-anchor="middle">Feed-Forward + Add &amp; Norm</text>
+
+          <!-- outputs -->
+          <rect class="dgm-accent" x="585" y="120" width="115" height="50" rx="8"/>
+          <text class="dgm-text-sm" x="642" y="142" text-anchor="middle">Unified BEV</text>
+          <text class="dgm-text-sm" x="642" y="158" text-anchor="middle">features Bₜ</text>
+          <rect class="dgm-box" x="585" y="220" width="115" height="40" rx="8"/>
+          <text class="dgm-text-sm" x="642" y="244" text-anchor="middle">Det head</text>
+          <rect class="dgm-box" x="585" y="280" width="115" height="40" rx="8"/>
+          <text class="dgm-text-sm" x="642" y="304" text-anchor="middle">Seg head</text>
+
+          <!-- arrows -->
+          <path class="dgm-line" d="M140 215 L170 215"/>
+          <path class="dgm-line" d="M260 235 L300 240"/>
+          <path class="dgm-line" d="M425 130 L425 110 L585 110 L585 130 L642 130" stroke-dasharray="4 3"/>
+          <path class="dgm-line" d="M642 170 L642 220"/>
+          <path class="dgm-line" d="M642 170 L642 280"/>
+          <!-- recurrent history -->
+          <path class="dgm-line-accent" d="M585 150 L560 150 L560 405 L300 405 L300 345 L320 342" stroke-dasharray="5 3"/>
+          <text class="dgm-text-sm" x="430" y="420" text-anchor="middle">recurrent: Bₜ becomes next frame's history Bₜ₋₁</text>
+        </svg>
+        <figcaption>BEVFormer has 6 standard Transformer encoder layers, each with three tailored sub-layers.
+          The output BEV feeds both heads and is fed back as next frame's history.</figcaption>
+      </figure>
+
+      <h2>① BEV queries &amp; reference points</h2>
+      <p>The BEV plane is a grid of learnable vectors. A query \(Q_{p}\) at grid cell \(p=(x,y)\) corresponds
+        to a real-world pillar. Because a single 2D cell maps to a vertical column in 3D, BEVFormer lifts each
+        cell to <strong>\(N_{ref}\) 3D reference points</strong> at different heights
+        \(z\): \((x', y', z'_j)\). These 3D points are projected into each camera with the known
+        camera matrices to decide <em>which views see this cell</em> and <em>where</em>.</p>
+
+      <h2>② Spatial cross-attention (across cameras)</h2>
+      <p>For efficiency this is <strong>deformable attention</strong> (Chapter 2). Each BEV query only attends
+        to the <strong>hit views</strong> \(\mathcal{V}_{hit}\) — the cameras its 3D points project into —
+        and only samples a few points around each projected location:</p>
+      <p>
+        $$ \text{SCA}(Q_p, F_t) = \frac{1}{|\mathcal{V}_{hit}|}
+           \sum_{i \in \mathcal{V}_{hit}} \sum_{j=1}^{N_{ref}}
+           \text{DeformAttn}\big(Q_p,\; \mathcal{P}(p, i, j),\; F_t^i\big) $$
+      </p>
+      <ul>
+        <li>\(F_t^i\) = feature map of camera \(i\) at time \(t\).</li>
+        <li>\(\mathcal{P}(p,i,j)\) = projection of the \(j\)-th 3D reference point of cell \(p\) onto camera \(i\).</li>
+        <li>We average over hit views so a cell visible in 2 cameras isn't double-counted.</li>
+      </ul>
+      <div class="callout">
+        <span class="tag">No depth needed</span>
+        Lifting to several heights and projecting is a geometric prior, not a depth prediction. The attention
+        weights learn which height/view actually contains the object — sidestepping the depth-error problem.
+      </div>
+
+      <h2>③ Temporal self-attention (across time)</h2>
+      <p>To use motion and see through occlusion, each BEV query also attends to the previous BEV map
+        \(B_{t-1}\). First the history is <strong>ego-motion aligned</strong> (warped so the same world point
+        sits at the same grid cell despite the car moving), then deformable attention fuses it:</p>
+      <p>
+        $$ \text{TSA}(Q_p,\,\{Q,\,B'_{t-1}\}) =
+           \sum_{V \in \{Q,\, B'_{t-1}\}} \text{DeformAttn}\big(Q_p,\, p,\, V\big) $$
+      </p>
+      <p>where \(B'_{t-1}\) is the aligned history. Because each frame only looks back <em>one</em> step and the
+        result is fed forward, temporal information propagates recurrently (like an RNN hidden state) at almost
+        no extra cost — far cheaper than stacking many past frames.</p>
+
+      <figure>
+        <svg viewBox="0 0 640 200" role="img" aria-label="Temporal self attention aligns previous BEV">
+          <rect class="dgm-box" x="30" y="70" width="130" height="60" rx="8"/>
+          <text class="dgm-text-sm" x="95" y="96" text-anchor="middle">History BEV</text>
+          <text class="dgm-text-sm" x="95" y="114" text-anchor="middle">Bₜ₋₁</text>
+          <rect class="dgm-accent" x="210" y="70" width="120" height="60" rx="8"/>
+          <text class="dgm-text-sm" x="270" y="92" text-anchor="middle">Ego-motion</text>
+          <text class="dgm-text-sm" x="270" y="110" text-anchor="middle">align → B'ₜ₋₁</text>
+          <rect class="dgm-accent3" x="380" y="60" width="130" height="80" rx="8"/>
+          <text class="dgm-text-sm" x="445" y="92" text-anchor="middle">Temporal</text>
+          <text class="dgm-text-sm" x="445" y="110" text-anchor="middle">Self-Attention</text>
+          <rect class="dgm-accent2" x="380" y="10" width="130" height="34" rx="8"/>
+          <text class="dgm-text-sm" x="445" y="32" text-anchor="middle">BEV queries Q</text>
+          <rect class="dgm-box" x="560" y="70" width="60" height="60" rx="8"/>
+          <text class="dgm-text-sm" x="590" y="104" text-anchor="middle">Bₜ</text>
+          <path class="dgm-line" d="M160 100 L210 100"/>
+          <path class="dgm-line" d="M330 100 L380 100"/>
+          <path class="dgm-line" d="M445 44 L445 60"/>
+          <path class="dgm-line" d="M510 100 L560 100"/>
+        </svg>
+        <figcaption>The previous BEV is warped by ego motion before fusion, so static world points stay put.</figcaption>
+      </figure>
+
+      <h2>Detection &amp; segmentation heads</h2>
+      <p>The unified BEV \(B_t\) is task-agnostic. BEVFormer attaches:</p>
+      <ul>
+        <li><strong>Detection</strong>: a Deformable-DETR-style head with 3D object queries that cross-attend
+          to the BEV and regress 3D boxes + velocity (no NMS).</li>
+        <li><strong>Segmentation</strong>: a mask head producing BEV semantic maps (drivable area, lanes).</li>
+      </ul>
+
+      <h2>Pseudo-code for one encoder layer</h2>
+      <div class="code-label">PyTorch-style · BEVFormer encoder layer (conceptual)</div>
+      <pre><code class="language-python">class BEVFormerLayer(nn.Module):
+    def __init__(self, dim, n_heads, n_points):
+        super().__init__()
+        self.temporal_attn = DeformableAttention(dim, n_heads, n_points)
+        self.spatial_attn  = DeformableAttention(dim, n_heads, n_points)
+        self.ffn   = FFN(dim)
+        self.norm1 = nn.LayerNorm(dim)
+        self.norm2 = nn.LayerNorm(dim)
+        self.norm3 = nn.LayerNorm(dim)
+
+    def forward(self, bev_q, img_feats, prev_bev, ref_2d, ref_3d, cam_params, ego_motion):
+        # bev_q: (B, H*W, C) learnable BEV queries (+ BEV positional embedding)
+
+        # ③ temporal self-attention against aligned history
+        if prev_bev is not None:
+            prev_bev = align_to_current(prev_bev, ego_motion)   # warp by ego pose
+        bev_q = self.norm1(bev_q + self.temporal_attn(
+            query=bev_q, value=stack(bev_q, prev_bev), ref_pts=ref_2d))
+
+        # ② spatial cross-attention into the camera views the cell hits
+        hit_pts, hit_mask = project_to_cameras(ref_3d, cam_params)  # (B, HW, Ncam, Nz, 2)
+        bev_q = self.norm2(bev_q + self.spatial_attn(
+            query=bev_q, value=img_feats, ref_pts=hit_pts, mask=hit_mask))
+
+        # feed-forward
+        bev_q = self.norm3(bev_q + self.ffn(bev_q))
+        return bev_q
+</code></pre>
+
+      <div class="callout tip">
+        <span class="tag">Key takeaways</span>
+        BEVFormer = a Transformer encoder whose tokens are a <strong>BEV grid</strong>. Spatial cross-attention
+        replaces depth-lifting; temporal self-attention replaces frame-stacking. Both use deformable attention
+        for tractability. The result: +9 NDS over the prior best (DETR3D) and much better velocity / occluded-object
+        recall.
+      </div>
+
+      <div class="page-nav">
+        <a href="attention.html"><span>← Previous</span> 2 · Attention Mechanisms</a>
+        <a class="next" href="streampetr.html"><span>Next →</span> 4 · StreamPETR</a>
+      </div>
+    </article>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

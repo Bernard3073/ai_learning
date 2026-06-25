@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1 · The Transformer Architecture · Attention Atlas</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+</head>
+<body>
+  <button class="menu-toggle" aria-label="Menu">☰</button>
+  <aside id="sidebar"></aside>
+  <main>
+    <article>
+      <div class="eyebrow">Chapter 1 · Foundations</div>
+      <h1>The Transformer Architecture</h1>
+      <p class="lead">
+        Introduced in <em>“Attention Is All You Need”</em> (Vaswani et al., 2017), the Transformer
+        replaced recurrence and convolution with pure attention. It is the backbone that every model
+        in this site — including BEVFormer and StreamPETR — is built on.
+      </p>
+
+      <h2>Why it replaced RNNs</h2>
+      <p>RNNs process a sequence one step at a time, so the path between two distant tokens is long and
+        gradients struggle. The Transformer instead lets <strong>every token look at every other token in
+        a single step</strong>, giving:</p>
+      <div class="grid">
+        <div class="card"><h3>Parallelism</h3><p>All positions computed at once — no sequential dependency, so training scales on GPUs.</p></div>
+        <div class="card"><h3>Constant path length</h3><p>Any two tokens interact directly: <code>O(1)</code> hops instead of <code>O(n)</code>.</p></div>
+        <div class="card"><h3>Content-based routing</h3><p>Connections are <em>learned and dynamic</em>, not fixed by position like a convolution.</p></div>
+      </div>
+
+      <h2>The big picture</h2>
+      <p>The original model is an <strong>encoder–decoder</strong>. The encoder turns an input sequence into
+        context-rich representations; the decoder generates an output sequence one token at a time, attending
+        both to itself (masked) and to the encoder output (cross-attention).</p>
+
+      <figure>
+        <svg viewBox="0 0 720 470" role="img" aria-label="Transformer encoder-decoder architecture">
+          <!-- Encoder column -->
+          <text class="dgm-title" x="170" y="24" text-anchor="middle">Encoder ×N</text>
+          <rect class="dgm-box" x="60" y="400" width="220" height="34" rx="8"/>
+          <text class="dgm-text" x="170" y="421" text-anchor="middle">Input Embedding + Positional Enc.</text>
+
+          <rect class="dgm-accent" x="60" y="300" width="220" height="40" rx="8"/>
+          <text class="dgm-text" x="170" y="324" text-anchor="middle">Multi-Head Self-Attention</text>
+          <rect class="dgm-box" x="60" y="250" width="220" height="32" rx="8"/>
+          <text class="dgm-text-sm" x="170" y="270" text-anchor="middle">Add &amp; LayerNorm</text>
+          <rect class="dgm-accent2" x="60" y="190" width="220" height="40" rx="8"/>
+          <text class="dgm-text" x="170" y="214" text-anchor="middle">Feed-Forward (MLP)</text>
+          <rect class="dgm-box" x="60" y="140" width="220" height="32" rx="8"/>
+          <text class="dgm-text-sm" x="170" y="160" text-anchor="middle">Add &amp; LayerNorm</text>
+
+          <!-- Decoder column -->
+          <text class="dgm-title" x="540" y="24" text-anchor="middle">Decoder ×N</text>
+          <rect class="dgm-box" x="430" y="400" width="220" height="34" rx="8"/>
+          <text class="dgm-text" x="540" y="421" text-anchor="middle">Output Embedding + Pos. Enc.</text>
+
+          <rect class="dgm-accent" x="430" y="340" width="220" height="36" rx="8"/>
+          <text class="dgm-text-sm" x="540" y="362" text-anchor="middle">Masked Multi-Head Self-Attn</text>
+          <rect class="dgm-accent3" x="430" y="278" width="220" height="38" rx="8"/>
+          <text class="dgm-text-sm" x="540" y="301" text-anchor="middle">Cross-Attention (Q=dec, K/V=enc)</text>
+          <rect class="dgm-accent2" x="430" y="220" width="220" height="36" rx="8"/>
+          <text class="dgm-text-sm" x="540" y="242" text-anchor="middle">Feed-Forward (MLP)</text>
+          <rect class="dgm-box" x="430" y="150" width="220" height="34" rx="8"/>
+          <text class="dgm-text-sm" x="540" y="171" text-anchor="middle">Linear + Softmax → tokens</text>
+
+          <!-- flow arrows -->
+          <path class="dgm-line" d="M170 400 L170 340"/>
+          <path class="dgm-line" d="M170 250 L170 230"/>
+          <path class="dgm-line" d="M170 140 L170 100 L330 100" />
+          <text class="dgm-text-sm" x="250" y="94" text-anchor="middle">encoder memory</text>
+          <path class="dgm-line" d="M540 400 L540 376"/>
+          <path class="dgm-line" d="M540 340 L540 316"/>
+          <path class="dgm-line" d="M540 278 L540 256"/>
+          <path class="dgm-line" d="M540 220 L540 184"/>
+          <!-- cross attention feed -->
+          <path class="dgm-line-accent" d="M330 100 L390 100 L390 297 L430 297" stroke-dasharray="5 3"/>
+        </svg>
+        <figcaption>Encoder–decoder Transformer. Each block is wrapped in a residual connection + LayerNorm.
+          The dashed line is cross-attention: decoder queries read the encoder's keys/values.</figcaption>
+      </figure>
+
+      <div class="callout">
+        <span class="tag">Encoder-only vs decoder-only</span>
+        Not every model uses both halves. <strong>BERT</strong> and <strong>ViT</strong> are encoder-only
+        (great for understanding). <strong>GPT</strong> is decoder-only (great for generation).
+        BEVFormer's BEV encoder is encoder-style; its detection head is DETR-style decoder with object queries.
+      </div>
+
+      <h2>Step 1 — Tokens &amp; embeddings</h2>
+      <p>Raw input (words, image patches, BEV grid cells) is mapped to integer tokens, then each token id
+        indexes a learned <strong>embedding</strong> vector of dimension <code>d_model</code>. The whole
+        sequence becomes a matrix \(X \in \mathbb{R}^{n \times d_{model}}\).</p>
+
+      <h2>Step 2 — Positional encoding</h2>
+      <p>Attention is <strong>permutation-invariant</strong> — it has no built-in notion of order. We inject
+        position with a sinusoidal encoding added to the embeddings:</p>
+      <p>
+        $$ PE_{(pos,\,2i)} = \sin\!\left(\frac{pos}{10000^{2i/d_{model}}}\right), \quad
+           PE_{(pos,\,2i+1)} = \cos\!\left(\frac{pos}{10000^{2i/d_{model}}}\right) $$
+      </p>
+      <p>Different dimensions oscillate at different frequencies, so the network can learn relative offsets.
+        Modern models often use <em>learned</em> positional embeddings or rotary encodings (RoPE) instead.</p>
+
+      <div class="code-label">PyTorch · sinusoidal positional encoding</div>
+      <pre><code class="language-python">import torch, math
+
+def positional_encoding(seq_len, d_model):
+    pos = torch.arange(seq_len).unsqueeze(1)            # (seq_len, 1)
+    i   = torch.arange(0, d_model, 2)                   # even dims
+    div = torch.exp(i * (-math.log(10000.0) / d_model)) # 1 / 10000^(2i/d)
+    pe = torch.zeros(seq_len, d_model)
+    pe[:, 0::2] = torch.sin(pos * div)                  # even indices
+    pe[:, 1::2] = torch.cos(pos * div)                  # odd indices
+    return pe                                           # (seq_len, d_model)
+</code></pre>
+
+      <h2>Step 3 — The attention block</h2>
+      <p>This is the heart of the model; Chapter 2 dissects it fully. The one-line summary is
+        scaled dot-product attention:</p>
+      <p>$$ \text{Attention}(Q,K,V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right) V $$</p>
+      <p>Each token forms a <strong>query</strong>, compares it against every <strong>key</strong> to get
+        weights, and takes a weighted sum of the <strong>values</strong>. Multi-head attention does this in
+        several subspaces in parallel and concatenates the results.</p>
+
+      <h2>Step 4 — Residuals &amp; LayerNorm</h2>
+      <p>Every sub-layer is wrapped as <code>x + Sublayer(Norm(x))</code> (pre-norm) or
+        <code>Norm(x + Sublayer(x))</code> (post-norm, the original). Residual connections keep gradients
+        flowing through deep stacks; LayerNorm stabilises the scale of activations per token.</p>
+
+      <h2>Step 5 — Position-wise feed-forward network</h2>
+      <p>After attention mixes information <em>across</em> tokens, an MLP transforms each token
+        <em>independently</em>. It expands to a wider hidden size (usually <code>4 × d_model</code>) and back:</p>
+      <p>$$ \text{FFN}(x) = \max(0,\, xW_1 + b_1)\,W_2 + b_2 $$</p>
+
+      <h2>Putting it together — a minimal encoder layer</h2>
+      <div class="code-label">PyTorch · one Transformer encoder layer from scratch</div>
+      <pre><code class="language-python">import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class MultiHeadAttention(nn.Module):
+    def __init__(self, d_model, n_heads):
+        super().__init__()
+        assert d_model % n_heads == 0
+        self.h, self.dk = n_heads, d_model // n_heads
+        self.qkv = nn.Linear(d_model, 3 * d_model)
+        self.out = nn.Linear(d_model, d_model)
+
+    def forward(self, x, mask=None):
+        B, N, D = x.shape
+        qkv = self.qkv(x).reshape(B, N, 3, self.h, self.dk)
+        q, k, v = qkv.permute(2, 0, 3, 1, 4)           # each (B, h, N, dk)
+        scores = (q @ k.transpose(-2, -1)) / self.dk ** 0.5
+        if mask is not None:
+            scores = scores.masked_fill(mask == 0, float("-inf"))
+        attn = scores.softmax(dim=-1)
+        out = (attn @ v).transpose(1, 2).reshape(B, N, D)
+        return self.out(out)
+
+class EncoderLayer(nn.Module):
+    def __init__(self, d_model, n_heads, d_ff, dropout=0.1):
+        super().__init__()
+        self.attn = MultiHeadAttention(d_model, n_heads)
+        self.ff = nn.Sequential(
+            nn.Linear(d_model, d_ff), nn.ReLU(),
+            nn.Linear(d_ff, d_model),
+        )
+        self.norm1 = nn.LayerNorm(d_model)
+        self.norm2 = nn.LayerNorm(d_model)
+        self.drop = nn.Dropout(dropout)
+
+    def forward(self, x, mask=None):
+        x = x + self.drop(self.attn(self.norm1(x), mask))  # residual + pre-norm
+        x = x + self.drop(self.ff(self.norm2(x)))
+        return x
+
+# quick smoke test
+layer = EncoderLayer(d_model=128, n_heads=8, d_ff=512)
+x = torch.randn(2, 10, 128)          # (batch, seq, d_model)
+print(layer(x).shape)                # -> torch.Size([2, 10, 128])
+</code></pre>
+
+      <div class="callout tip">
+        <span class="tag">In practice</span>
+        You rarely hand-roll this. <code>nn.TransformerEncoderLayer</code> /
+        <code>nn.MultiheadAttention</code> ship with PyTorch, and <code>F.scaled_dot_product_attention</code>
+        gives you a fused, memory-efficient (FlashAttention) kernel for free. Hand-rolling is for understanding.
+      </div>
+
+      <h2>Complexity — the catch</h2>
+      <p>Self-attention compares every token to every other token, so cost is
+        \(O(n^2 \cdot d)\) in both time and memory. For text that's fine; for
+        <strong>images and 3D scenes</strong> where <code>n</code> can be tens of thousands of pixels/voxels,
+        full attention is prohibitive. That single fact is <em>why</em> BEVFormer and StreamPETR use the
+        efficient attention variants in the next chapter.</p>
+
+      <table>
+        <thead><tr><th>Component</th><th>Mixes info…</th><th>Cost</th><th>Role</th></tr></thead>
+        <tbody>
+          <tr><td>Self-attention</td><td>across tokens</td><td>O(n²·d)</td><td>contextualise</td></tr>
+          <tr><td>Feed-forward</td><td>within a token</td><td>O(n·d²)</td><td>transform features</td></tr>
+          <tr><td>LayerNorm + residual</td><td>—</td><td>O(n·d)</td><td>stabilise / train deep</td></tr>
+          <tr><td>Positional encoding</td><td>—</td><td>O(n·d)</td><td>inject order</td></tr>
+        </tbody>
+      </table>
+
+      <div class="page-nav">
+        <a href="index.html"><span>← Previous</span> Home / Overview</a>
+        <a class="next" href="attention.html"><span>Next →</span> 2 · Attention Mechanisms</a>
+      </div>
+    </article>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

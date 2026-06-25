@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Attention Atlas · Transformers to 3D Perception</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" integrity="anonymous" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+</head>
+<body>
+  <button class="menu-toggle" aria-label="Menu">☰</button>
+  <aside id="sidebar"></aside>
+  <main>
+    <article>
+      <div class="hero">
+        <div class="eyebrow">A visual learning path</div>
+        <h1>Attention Atlas: <span class="gradient">From Transformers to 3D Perception</span></h1>
+        <p class="lead">
+          A hands-on tour that starts with the original Transformer, builds up the family of
+          attention mechanisms, and ends inside two state-of-the-art autonomous-driving models —
+          <strong>BEVFormer</strong> and <strong>StreamPETR</strong>. Every chapter mixes
+          intuition, math, diagrams, and runnable PyTorch.
+        </p>
+        <div class="pills" style="justify-content:center">
+          <span class="pill">Self-attention</span>
+          <span class="pill">Multi-head</span>
+          <span class="pill">Cross / Deformable attention</span>
+          <span class="pill">Bird's-Eye-View</span>
+          <span class="pill">Object queries</span>
+          <span class="pill">Temporal modeling</span>
+        </div>
+      </div>
+
+      <h2>What you'll learn</h2>
+      <p>Follow the chapters in order — each one assumes the previous. By the end you'll be able to
+        read a modern perception paper and recognise exactly which attention block is doing the work.</p>
+
+      <a class="path-card" href="transformer.html">
+        <span class="num">1</span>
+        <div>
+          <h3>The Transformer Architecture</h3>
+          <p>Tokens, embeddings, positional encoding, the encoder–decoder stack, residuals,
+             layer norm, and the feed-forward network. The skeleton everything else hangs on.</p>
+        </div>
+      </a>
+      <a class="path-card" href="attention.html">
+        <span class="num">2</span>
+        <div>
+          <h3>Attention Mechanisms, Zoomed In</h3>
+          <p>Scaled dot-product → multi-head → self vs. cross → masked → and the efficient
+             variants (deformable, windowed, linear, flash) that make vision &amp; 3D feasible.</p>
+        </div>
+      </a>
+      <a class="path-card" href="bevformer.html">
+        <span class="num">3</span>
+        <div>
+          <h3>BEVFormer</h3>
+          <p>Grid-shaped BEV queries, spatial cross-attention across cameras, and temporal
+             self-attention that fuses history — a spatiotemporal transformer for the BEV plane.</p>
+        </div>
+      </a>
+      <a class="path-card" href="streampetr.html">
+        <span class="num">4</span>
+        <div>
+          <h3>StreamPETR</h3>
+          <p>Object-centric temporal modeling: a memory queue of object queries, a propagation
+             transformer, and motion-aware layer normalization for efficient streaming detection.</p>
+        </div>
+      </a>
+
+      <h2>How the ideas connect</h2>
+      <figure>
+        <svg viewBox="0 0 760 250" role="img" aria-label="Concept map from attention to BEVFormer and StreamPETR">
+          <!-- core -->
+          <rect class="dgm-accent" x="300" y="20" width="160" height="46" rx="10"/>
+          <text class="dgm-title" x="380" y="40" text-anchor="middle">Scaled Dot-Product</text>
+          <text class="dgm-text-sm" x="380" y="56" text-anchor="middle">Attention</text>
+
+          <rect class="dgm-box" x="300" y="100" width="160" height="42" rx="10"/>
+          <text class="dgm-title" x="380" y="126" text-anchor="middle">Transformer</text>
+
+          <!-- branches -->
+          <rect class="dgm-accent2" x="60" y="180" width="180" height="50" rx="10"/>
+          <text class="dgm-title" x="150" y="200" text-anchor="middle">Deformable Attn</text>
+          <text class="dgm-text-sm" x="150" y="217" text-anchor="middle">DETR · Deformable-DETR</text>
+
+          <rect class="dgm-accent3" x="290" y="180" width="180" height="50" rx="10"/>
+          <text class="dgm-title" x="380" y="200" text-anchor="middle">BEVFormer</text>
+          <text class="dgm-text-sm" x="380" y="217" text-anchor="middle">BEV queries + temporal</text>
+
+          <rect class="dgm-accent3" x="520" y="180" width="180" height="50" rx="10"/>
+          <text class="dgm-title" x="610" y="200" text-anchor="middle">StreamPETR</text>
+          <text class="dgm-text-sm" x="610" y="217" text-anchor="middle">object-centric memory</text>
+
+          <!-- lines -->
+          <path class="dgm-line-accent" d="M380 66 L380 100"/>
+          <path class="dgm-line" d="M340 142 C260 160, 180 160, 150 180"/>
+          <path class="dgm-line" d="M380 142 L380 180"/>
+          <path class="dgm-line" d="M420 142 C520 160, 580 160, 610 180"/>
+          <path class="dgm-line" d="M240 205 L290 205" stroke-dasharray="4 3"/>
+          <path class="dgm-line" d="M470 205 L520 205" stroke-dasharray="4 3"/>
+        </svg>
+        <figcaption>One idea — attention — specialises into the building blocks of modern 3D perception.</figcaption>
+      </figure>
+
+      <div class="callout tip">
+        <span class="tag">How to use this site</span>
+        Code blocks are real PyTorch you can paste into a notebook (they use only <code>torch</code>).
+        Math renders with KaTeX; diagrams are inline SVG so they work offline. Use the sidebar to jump around.
+      </div>
+
+      <div class="page-nav">
+        <span></span>
+        <a class="next" href="transformer.html"><span>Next →</span> 1 · The Transformer Architecture</a>
+      </div>
+    </article>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

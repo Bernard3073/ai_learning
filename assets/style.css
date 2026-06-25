@@ -1,0 +1,248 @@
+/* ============ Theme tokens ============ */
+:root {
+  --bg: #0d1117;
+  --bg-soft: #161b22;
+  --bg-card: #1b222c;
+  --border: #2b3340;
+  --text: #d6dde6;
+  --text-dim: #9aa7b4;
+  --accent: #6ea8fe;
+  --accent-2: #7ee7c7;
+  --accent-3: #f0a36b;
+  --warn: #f0c674;
+  --code-bg: #0b0f14;
+  --radius: 12px;
+  --maxw: 880px;
+  --sidebar-w: 280px;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1.65;
+  font-size: 16px;
+}
+
+/* ============ Layout ============ */
+#sidebar {
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  width: var(--sidebar-w);
+  background: var(--bg-soft);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 22px 16px 60px;
+  z-index: 40;
+}
+
+main {
+  margin-left: var(--sidebar-w);
+  padding: 48px 40px 120px;
+  display: flex;
+  justify-content: center;
+}
+
+article { width: 100%; max-width: var(--maxw); }
+
+/* ============ Sidebar nav ============ */
+.brand {
+  display: flex; align-items: center; gap: 10px;
+  font-weight: 700; font-size: 1.05rem; letter-spacing: .3px;
+  margin: 4px 6px 22px; color: #fff;
+}
+.brand .logo {
+  width: 30px; height: 30px; border-radius: 8px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  display: grid; place-items: center; color: #06121f; font-weight: 800;
+}
+.nav-group { margin-bottom: 18px; }
+.nav-group h4 {
+  font-size: .72rem; text-transform: uppercase; letter-spacing: 1px;
+  color: var(--text-dim); margin: 0 8px 8px;
+}
+.nav-link {
+  display: block; padding: 8px 12px; border-radius: 8px;
+  color: var(--text-dim); text-decoration: none; font-size: .92rem;
+  transition: background .15s, color .15s;
+}
+.nav-link:hover { background: var(--bg-card); color: var(--text); }
+.nav-link.active {
+  background: linear-gradient(90deg, rgba(110,168,254,.18), transparent);
+  color: #fff; font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.nav-sub { margin-left: 10px; font-size: .85rem; }
+
+/* ============ Typography ============ */
+h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 .4em; color: #fff; }
+h2 {
+  font-size: 1.5rem; margin: 2.2em 0 .6em; color: #fff;
+  padding-bottom: .3em; border-bottom: 1px solid var(--border);
+}
+h3 { font-size: 1.18rem; margin: 1.6em 0 .5em; color: #eaf0f6; }
+p { margin: .8em 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 1.4em; }
+li { margin: .35em 0; }
+strong { color: #fff; }
+hr { border: none; border-top: 1px solid var(--border); margin: 2.5em 0; }
+
+.lead { font-size: 1.12rem; color: var(--text-dim); margin-bottom: 1.5em; }
+.eyebrow {
+  text-transform: uppercase; letter-spacing: 2px; font-size: .75rem;
+  color: var(--accent-2); font-weight: 700; margin-bottom: .6em;
+}
+
+/* ============ Code ============ */
+pre {
+  background: var(--code-bg) !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  overflow-x: auto;
+  font-size: .86rem;
+  line-height: 1.55;
+  margin: 1.2em 0;
+}
+code {
+  font-family: "SF Mono", "JetBrains Mono", "Fira Code", Consolas, monospace;
+}
+:not(pre) > code {
+  background: var(--bg-card);
+  color: var(--accent-2);
+  padding: .12em .45em;
+  border-radius: 6px;
+  font-size: .86em;
+  border: 1px solid var(--border);
+}
+.code-label {
+  font-size: .72rem; text-transform: uppercase; letter-spacing: 1px;
+  color: var(--text-dim); margin: 1.4em 0 -.6em; font-weight: 600;
+}
+
+/* ============ Cards & callouts ============ */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  margin: 1.2em 0;
+}
+.grid {
+  display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin: 1.4em 0;
+}
+.grid .card { margin: 0; }
+.callout {
+  border-left: 4px solid var(--accent);
+  background: rgba(110,168,254,.08);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: 14px 20px; margin: 1.4em 0;
+}
+.callout.tip { border-color: var(--accent-2); background: rgba(126,231,199,.08); }
+.callout.warn { border-color: var(--warn); background: rgba(240,198,116,.08); }
+.callout .tag { font-weight: 700; color: #fff; display: block; margin-bottom: 4px; }
+
+/* ============ Figures / diagrams ============ */
+figure {
+  margin: 1.8em 0; padding: 20px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+}
+figure svg { max-width: 100%; height: auto; }
+figcaption {
+  margin-top: 14px; font-size: .85rem; color: var(--text-dim);
+  text-align: center; font-style: italic;
+}
+
+/* ============ Tables ============ */
+table {
+  width: 100%; border-collapse: collapse; margin: 1.4em 0;
+  font-size: .9rem; overflow: hidden; border-radius: var(--radius);
+}
+th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+th { background: var(--bg-card); color: #fff; font-weight: 600; }
+tr:hover td { background: var(--bg-soft); }
+
+/* ============ KaTeX block spacing ============ */
+.katex-display { margin: 1.2em 0; overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+
+/* ============ Hero (home) ============ */
+.hero {
+  text-align: center; padding: 30px 0 10px;
+}
+.hero h1 { font-size: 2.6rem; }
+.hero .gradient {
+  background: linear-gradient(120deg, var(--accent), var(--accent-2), var(--accent-3));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.path-card {
+  display: flex; gap: 16px; align-items: flex-start;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 20px; margin: 12px 0;
+  text-decoration: none; color: inherit; transition: border-color .15s, transform .15s;
+}
+.path-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.path-card .num {
+  flex: none; width: 38px; height: 38px; border-radius: 10px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #06121f; font-weight: 800; display: grid; place-items: center;
+}
+.path-card h3 { margin: 0 0 4px; color: #fff; }
+.path-card p { margin: 0; color: var(--text-dim); font-size: .92rem; }
+
+/* ============ Pills ============ */
+.pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 1em 0; }
+.pill {
+  font-size: .78rem; padding: 4px 11px; border-radius: 999px;
+  background: var(--bg-card); border: 1px solid var(--border); color: var(--text-dim);
+}
+
+/* ============ Page nav (prev/next) ============ */
+.page-nav {
+  display: flex; justify-content: space-between; gap: 16px;
+  margin-top: 3.5em; padding-top: 1.5em; border-top: 1px solid var(--border);
+}
+.page-nav a {
+  flex: 1; padding: 14px 18px; border: 1px solid var(--border);
+  border-radius: var(--radius); text-decoration: none; color: var(--text);
+  background: var(--bg-soft); transition: border-color .15s;
+}
+.page-nav a:hover { border-color: var(--accent); }
+.page-nav a.next { text-align: right; }
+.page-nav span { display: block; font-size: .75rem; color: var(--text-dim); }
+
+/* ============ Menu toggle (mobile) ============ */
+.menu-toggle {
+  display: none; position: fixed; top: 14px; left: 14px; z-index: 50;
+  background: var(--bg-card); color: #fff; border: 1px solid var(--border);
+  border-radius: 8px; width: 42px; height: 42px; font-size: 1.2rem; cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  #sidebar { transform: translateX(-100%); transition: transform .25s; }
+  #sidebar.open { transform: translateX(0); }
+  main { margin-left: 0; padding: 72px 20px 100px; }
+  .menu-toggle { display: block; }
+}
+
+/* SVG diagram helpers */
+.dgm-box { fill: var(--bg-card); stroke: var(--border); stroke-width: 1.5; }
+.dgm-accent { fill: rgba(110,168,254,.15); stroke: var(--accent); stroke-width: 1.5; }
+.dgm-accent2 { fill: rgba(126,231,199,.13); stroke: var(--accent-2); stroke-width: 1.5; }
+.dgm-accent3 { fill: rgba(240,163,107,.13); stroke: var(--accent-3); stroke-width: 1.5; }
+.dgm-text { fill: var(--text); font-size: 13px; font-family: inherit; }
+.dgm-text-sm { fill: var(--text-dim); font-size: 11px; font-family: inherit; }
+.dgm-title { fill: #fff; font-size: 13px; font-weight: 700; font-family: inherit; }
+.dgm-line { stroke: var(--text-dim); stroke-width: 1.5; fill: none; }
+.dgm-line-accent { stroke: var(--accent); stroke-width: 2; fill: none; }
