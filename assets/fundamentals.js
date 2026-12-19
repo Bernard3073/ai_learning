@@ -858,3 +858,292 @@ function lstsq(A, y, ridge = 1e-9) {
   }
   onLang(draw); draw();
 })();
+
+/* ------------------------------------------------------------------
+   F6 toolbox · Data augmentation gallery (procedural "photo")
+------------------------------------------------------------------ */
+(function augDemo() {
+  const cv = $("augCanvas"); if (!cv) return;
+  const W = 720, H = 320, ctx = setupCanvas(cv, W, H), TW = 160, TH = 112, GX = 16, GY = 44;
+  let seed = 5;
+  const ops = ["augFlip", "augCrop", "augRot", "augColor", "augCut", "augMix"];
+  ops.forEach((id) => $(id).addEventListener("input", draw));
+  $("augNew").addEventListener("click", () => { seed++; draw(); });
+  const hsl = ([h, s, l], j) => `hsl(${(h + j.h + 360) % 360},${Math.max(0, Math.min(100, s * j.s))}%,${Math.max(0, Math.min(100, l * j.l))}%)`;
+  // a car on a road, facing right, sun on the right: asymmetric so flips are visible
+  function car(c, j) {
+    c.fillStyle = hsl([205, 70, 72], j); c.fillRect(0, 0, TW, TH);
+    c.fillStyle = hsl([45, 95, 60], j); c.beginPath(); c.arc(128, 24, 13, 0, 7); c.fill();
+    c.fillStyle = hsl([110, 35, 45], j); c.fillRect(0, 74, TW, 10);
+    c.fillStyle = hsl([220, 8, 32], j); c.fillRect(0, 84, TW, 28);
+    c.fillStyle = "#e8e8e8"; for (let x = 6; x < TW; x += 30) c.fillRect(x, 97, 16, 3);
+    c.fillStyle = hsl([0, 75, 50], j);
+    c.beginPath(); c.moveTo(26, 82); c.lineTo(26, 66); c.lineTo(50, 64); c.lineTo(64, 48); c.lineTo(100, 48); c.lineTo(116, 64); c.lineTo(136, 68); c.lineTo(136, 82); c.closePath(); c.fill();
+    c.fillStyle = hsl([200, 40, 85], j); c.beginPath(); c.moveTo(68, 52); c.lineTo(98, 52); c.lineTo(110, 64); c.lineTo(58, 64); c.closePath(); c.fill();
+    c.fillStyle = "#fff6b0"; c.fillRect(130, 70, 6, 5);
+    c.fillStyle = "#1b1b1b"; [[48, 84], [114, 84]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 10, 0, 7); c.fill(); });
+    c.fillStyle = "#9a9a9a"; [[48, 84], [114, 84]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); });
+  }
+  function tree(c) {
+    c.fillStyle = "#cfe8c4"; c.fillRect(0, 0, TW, TH);
+    c.fillStyle = "#5d8a3a"; c.fillRect(0, 84, TW, 28);
+    c.fillStyle = "#7a4e2b"; c.fillRect(72, 50, 16, 40);
+    c.fillStyle = "#2f7d32"; c.beginPath(); c.arc(80, 42, 30, 0, 7); c.fill();
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const on = Object.fromEntries(ops.map((id) => [id, $(id).checked])), r = mulberry32(seed);
+    for (let k = 0; k < 8; k++) {
+      const x0 = 12 + (k % 4) * (TW + GX), y0 = 8 + Math.floor(k / 4) * (TH + GY);
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, TW, TH); ctx.clip();
+      ctx.fillStyle = "#000"; ctx.fillRect(x0, y0, TW, TH);
+      const j = { h: 0, s: 1, l: 1 };
+      let label = L("car", "汽車");
+      if (k === 0) { ctx.translate(x0, y0); car(ctx, j); label = L("original · car", "原圖 · 汽車"); }
+      else {
+        ctx.translate(x0 + TW / 2, y0 + TH / 2);
+        if (on.augRot) ctx.rotate(((r() - 0.5) * 30 * Math.PI) / 180);
+        if (on.augCrop) { const sc = 1 + r() * 0.7; ctx.scale(sc, sc); ctx.translate((r() - 0.5) * TW * (1 - 1 / sc), (r() - 0.5) * TH * (1 - 1 / sc)); }
+        if (on.augFlip && r() < 0.5) ctx.scale(-1, 1);
+        if (on.augColor) { j.h = (r() - 0.5) * 60; j.s = 0.5 + r(); j.l = 0.7 + 0.6 * r(); }
+        ctx.translate(-TW / 2, -TH / 2);
+        car(ctx, j);
+        if (on.augMix) {
+          const lam = 0.55 + 0.35 * r();
+          ctx.globalAlpha = 1 - lam; tree(ctx); ctx.globalAlpha = 1;
+          label = L(`car ${lam.toFixed(2)} · tree ${(1 - lam).toFixed(2)}`, `汽車 ${lam.toFixed(2)} · 樹 ${(1 - lam).toFixed(2)}`);
+        }
+      }
+      ctx.restore();
+      if (k > 0 && on.augCut && r() < 0.8) { ctx.fillStyle = "#000"; ctx.fillRect(x0 + r() * TW * 0.65, y0 + r() * TH * 0.6, TW * 0.32, TH * 0.36); }
+      ctx.strokeStyle = k === 0 ? COL.yellow : COL.grid; ctx.lineWidth = k === 0 ? 2 : 1; ctx.strokeRect(x0 + 0.5, y0 + 0.5, TW - 1, TH - 1);
+      ctx.font = FONT; ctx.fillStyle = k === 0 ? COL.yellow : COL.text; ctx.fillText(label, x0 + 4, y0 + TH + 17);
+    }
+  }
+  onLang(draw); draw();
+})();
+
+/* ------------------------------------------------------------------
+   F6 toolbox · Early stopping with patience
+------------------------------------------------------------------ */
+(function esDemo() {
+  const cv = $("esCanvas"); if (!cv) return;
+  const W = 720, H = 320, ctx = setupCanvas(cv, W, H), E = 100;
+  let seed = 4;
+  const pat = bindRange("esPat", (v) => v, draw), noise = bindRange("esNoise", (v) => v.toFixed(2), draw);
+  $("esNew").addEventListener("click", () => { seed++; draw(); });
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const r = mulberry32(seed), P = +pat.value, nz = +noise.value;
+    const tr = [], va = [];
+    for (let e = 0; e <= E; e++) {
+      tr.push(0.05 + 1.9 * Math.exp(-e / 12) + 0.01 * gauss(r));
+      va.push(0.42 + 1.7 * Math.exp(-e / 10) + 0.006 * Math.max(0, e - 28) + nz * gauss(r));
+    }
+    let best = 0, stop = E;
+    for (let e = 1; e <= E; e++) { if (va[e] < va[best]) best = e; else if (e - best >= P) { stop = e; break; } }
+    const trueBest = va.reduce((b, v, e) => (v < va[b] ? e : b), 0);
+    const X = scaler(0, E, 56, W - 20), Y = scaler(0, 2.2, H - 78, 16);
+    axes(ctx, X, Y, 0, E, 0, 2.2, [0, 20, 40, 60, 80, 100], [0, 0.5, 1, 1.5, 2], (v) => v, (v) => v.toFixed(1));
+    const line = (arr, color, from, to, alpha) => {
+      ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = 2.2; ctx.beginPath();
+      for (let e = from; e <= to; e++) { const y = Y(Math.min(arr[e], 2.2)); e === from ? ctx.moveTo(X(e), y) : ctx.lineTo(X(e), y); }
+      ctx.stroke(); ctx.globalAlpha = 1;
+    };
+    line(tr, COL.blue, 0, stop, 1); line(va, COL.orange, 0, stop, 1);
+    if (stop < E) { line(tr, COL.blue, stop, E, 0.25); line(va, COL.orange, stop, E, 0.25); }
+    ctx.fillStyle = "rgba(240,163,107,.12)"; ctx.fillRect(X(best), Y(2.2), X(stop) - X(best), Y(0) - Y(2.2));
+    ctx.strokeStyle = COL.red; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(X(stop), Y(0)); ctx.lineTo(X(stop), Y(2.2)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = COL.green; ctx.beginPath(); ctx.arc(X(best), Y(va[best]), 6, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X(trueBest), Y(va[trueBest]), 9, 0, 7); ctx.stroke();
+    ctx.font = FONT; ctx.fillStyle = COL.red; ctx.fillText(stop < E ? L(`stop (epoch ${stop})`, `停止（第 ${stop} epoch）`) : L("never triggered", "未觸發"), Math.min(X(stop) + 5, W - 120), Y(2.05));
+    ctx.fillStyle = COL.dim; ctx.fillText(L("epoch", "epoch"), X(E) - 40, Y(0) - 8);
+    ctx.fillText(L(`${stop - best} epochs waiting`, `等待 ${stop - best} 個 epoch`), X(best) + 4, Y(1.85));
+    legend(ctx, [[L("train loss", "訓練 loss"), COL.blue], [L("validation loss", "驗證 loss"), COL.orange]], W - 170, 30);
+    const gap = va[best] - va[trueBest];
+    const verdict = gap > 0.03 ? [L("Stopped too early: a noisy bump fooled it. Raise the patience.", "停得太早：被雜訊的波動騙了。請加大 patience。"), COL.red]
+      : stop - best > 15 ? [L("Found the best epoch, but wasted many epochs waiting.", "找到了最佳 epoch，但等待浪費了很多 epoch。"), COL.yellow]
+      : [L("Good: restored a checkpoint at (or near) the true best.", "良好：還原的 checkpoint 就在（或接近）真正的最佳點。"), COL.green];
+    ctx.fillStyle = "rgba(27,34,44,.95)"; ctx.fillRect(56, H - 56, W - 76, 50);
+    ctx.font = "bold 13px -apple-system, 'PingFang TC', sans-serif"; ctx.fillStyle = verdict[1]; ctx.fillText(verdict[0], 68, H - 36);
+    ctx.font = FONT; ctx.fillStyle = COL.text;
+    ctx.fillText(L(`restored epoch ${best} (val ${va[best].toFixed(3)}) · white ring = best over all ${E} epochs: epoch ${trueBest} (val ${va[trueBest].toFixed(3)})`,
+      `還原第 ${best} epoch（驗證 ${va[best].toFixed(3)}）· 白圈 = 全部 ${E} 個 epoch 中的最佳：第 ${trueBest} epoch（驗證 ${va[trueBest].toFixed(3)}）`), 68, H - 16);
+  }
+  onLang(draw); draw();
+})();
+
+/* ------------------------------------------------------------------
+   F6 toolbox · Transfer learning: freeze / fine-tune strategies
+------------------------------------------------------------------ */
+(function tlDemo() {
+  const cv = $("tlCanvas"); if (!cv) return;
+  const W = 720, H = 384, ctx = setupCanvas(cv, W, H);
+  const B = [["Stem", "Stem", 0.01], ["Layer 1", "Layer 1", 0.22], ["Layer 2", "Layer 2", 1.22], ["Layer 3", "Layer 3", 7.1], ["Layer 4", "Layer 4", 14.96], ["Head (new)", "Head（新）", 0.02]];
+  const S = {
+    tlProbe: { lr: [0, 0, 0, 0, 0, 1e-3], name: ["Linear probe", "Linear probe"],
+      why: [["Only the new head learns; the backbone is a fixed", "只有新的 head 在學習；骨幹是固定的"], ["feature extractor. Fast, needs very little data,", "特徵擷取器。快、只需要極少資料，"], ["and cannot overfit the backbone.", "而且骨幹不會過擬合。"]] },
+    tlPartial: { lr: [0, 0, 0, 0, 1e-5, 1e-3], name: ["Partial fine-tune", "部分 fine-tune"],
+      why: [["The last block adapts its task-specific features", "最後一個 block 以小的 lr 調整任務特定的特徵，"], ["with a small lr; generic early layers stay frozen.", "前面的通用層保持凍結。"], ["Use strong augmentation if data is scarce.", "資料少時搭配強的資料增強。"]] },
+    tlFull: { lr: [1e-6, 2e-6, 5e-6, 1e-5, 3e-5, 1e-3], name: ["Full fine-tune", "完整 fine-tune"],
+      why: [["Everything trains, with discriminative learning", "全部都訓練，搭配分層學習率："], ["rates: tiny for early layers, larger near the head.", "前面的層很小，越接近 head 越大。"], ["Best with plenty of data or a different domain.", "資料充足或領域差異大時最好。"]] },
+  };
+  // dataset size (row 0 = large) × similarity to pretraining (col 0 = similar)
+  const Q = [["tlFull", "tlFull"], ["tlProbe", "tlPartial"]];
+  let mode = "tlProbe";
+  const ids = Object.keys(S);
+  toggleGroup(ids, (id) => { mode = id; draw(); });
+  const QX = 70, QY = 226, QW = 120, QH = 56;
+  cv.addEventListener("click", (ev) => {
+    const b = cv.getBoundingClientRect(), x = ((ev.clientX - b.left) / b.width) * W, y = ((ev.clientY - b.top) / b.height) * H;
+    const c = Math.floor((x - QX) / QW), rr = Math.floor((y - QY) / QH);
+    if (c >= 0 && c < 2 && rr >= 0 && rr < 2) { mode = Q[rr][c]; ids.forEach((id) => $(id).classList.toggle("on", id === mode)); draw(); }
+  });
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const sc = S[mode], bw = 104, gap = 12, x0 = 20;
+    ctx.font = FONT; ctx.fillStyle = COL.dim;
+    ctx.fillText(L("pretrained on ImageNet (generic → task-specific features)", "在 ImageNet 上預訓練（通用 → 任務特定特徵）"), x0, 18);
+    let trainable = 0, total = 0;
+    B.forEach(([en, zh, mp], i) => {
+      const x = x0 + i * (bw + gap), lr = sc.lr[i], on = lr > 0; total += mp; if (on) trainable += mp;
+      ctx.fillStyle = on ? "rgba(126,231,199,.16)" : "#232a34"; ctx.strokeStyle = on ? COL.green : "#3a4350"; ctx.lineWidth = on ? 2 : 1;
+      ctx.beginPath(); ctx.roundRect(x, 28, bw, 70, 9); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = on ? "#fff" : COL.dim; ctx.font = "bold 13px -apple-system, 'PingFang TC', sans-serif"; ctx.fillText(L(en, zh), x + 10, 48);
+      ctx.font = FONT; ctx.fillStyle = on ? COL.green : COL.dim; ctx.fillText(on ? L("trainable", "可訓練") : L("🔒 frozen", "🔒 凍結"), x + 10, 67);
+      ctx.fillStyle = COL.dim; ctx.fillText(L(`${mp < 0.1 ? mp.toFixed(2) : mp.toFixed(1)} M params`, `${mp < 0.1 ? mp.toFixed(2) : mp.toFixed(1)} M 參數`), x + 10, 86);
+      if (i < B.length - 1) { ctx.fillStyle = COL.dim; ctx.fillText("›", x + bw + 4, 66); }
+      // lr bar (log scale 1e-7 .. 1e-2); frozen blocks get none
+      if (on) {
+        const hgt = ((Math.log10(lr) + 7) / 5) * 50;
+        ctx.fillStyle = COL.card; ctx.fillRect(x + 22, 122, bw - 44, 50);
+        ctx.fillStyle = COL.blue; ctx.fillRect(x + 22, 172 - hgt, bw - 44, hgt); ctx.fillStyle = COL.text; ctx.fillText(`lr ${lr.toExponential(0)}`, x + 30, 190);
+      } else { ctx.fillStyle = "#3a4350"; ctx.fillText("—", x + bw / 2 - 5, 152); }
+    });
+    ctx.fillStyle = COL.dim; ctx.fillText(L("learning rate of each block (log scale)", "每個區塊的學習率（對數尺度）"), x0, 114);
+    // data-size × similarity chart
+    ctx.fillStyle = COL.dim; ctx.fillText(L("which strategy for your data?", "你的資料適合哪種策略？"), QX, QY - 10);
+    const lab = { tlProbe: L("linear probe", "linear probe"), tlPartial: L("partial", "部分"), tlFull: L("full", "完整") };
+    for (let rr = 0; rr < 2; rr++) for (let c = 0; c < 2; c++) {
+      const m = Q[rr][c], x = QX + c * QW, y = QY + rr * QH;
+      ctx.fillStyle = m === mode ? "rgba(110,168,254,.28)" : COL.card; ctx.fillRect(x + 1, y + 1, QW - 2, QH - 2);
+      ctx.fillStyle = m === mode ? "#fff" : COL.text; ctx.fillText(lab[m], x + 12, y + 34);
+    }
+    ctx.fillStyle = COL.dim;
+    ctx.fillText(L("similar", "相似"), QX + 40, QY + 2 * QH + 16); ctx.fillText(L("different", "不同"), QX + QW + 34, QY + 2 * QH + 16);
+    ctx.fillText(L("task vs pretraining →", "任務與預訓練的差異 →"), QX + 40, QY + 2 * QH + 34);
+    ctx.fillText(L("large", "大"), QX - 34, QY + 34); ctx.fillText(L("small", "小"), QX - 34, QY + QH + 34);
+    ctx.save(); ctx.translate(QX - 46, QY + 2 * QH - 10); ctx.rotate(-Math.PI / 2); ctx.fillText(L("dataset size →", "資料量 →"), 0, 0); ctx.restore();
+    // summary
+    const xR = 350;
+    ctx.font = "bold 14px -apple-system, 'PingFang TC', sans-serif"; ctx.fillStyle = "#fff"; ctx.fillText(L(...sc.name), xR, QY + 6);
+    ctx.font = FONT; ctx.fillStyle = COL.green;
+    ctx.fillText(L(`trainable: ${trainable.toFixed(2)} M of ${total.toFixed(1)} M parameters (${((100 * trainable) / total).toFixed(1)} %)`,
+      `可訓練：${total.toFixed(1)} M 個參數中的 ${trainable.toFixed(2)} M（${((100 * trainable) / total).toFixed(1)} %）`), xR, QY + 30);
+    ctx.fillStyle = COL.text; sc.why.forEach((t, i) => ctx.fillText(L(...t), xR, QY + 58 + i * 19));
+  }
+  onLang(draw); draw();
+})();
+
+/* ------------------------------------------------------------------
+   F6 toolbox · Bagging ensemble of overfit polynomials
+------------------------------------------------------------------ */
+(function ensDemo() {
+  const cv = $("ensCanvas"); if (!cv) return;
+  const W = 720, H = 300, ctx = setupCanvas(cv, W, H), D = 9, KMAX = 25;
+  let seed = 21;
+  const kEl = bindRange("ensK", (v) => v, draw);
+  $("ensNew").addEventListener("click", () => { seed++; build(); draw(); });
+  const truth = (x) => Math.sin(2 * Math.PI * x);
+  const legendre = (x, d) => { const P = [1, x]; for (let k = 1; k < d; k++) P.push(((2 * k + 1) * x * P[k] - k * P[k - 1]) / (k + 1)); return P.slice(0, d + 1); };
+  const feats = (x) => legendre(2 * x - 1, D);
+  const grid = linspace(0.03, 0.97, 200);
+  let pts, members, errK, errSingle;
+  function build() {
+    const r = mulberry32(seed);
+    pts = Array.from({ length: 25 }, () => { const x = r(); return [x, truth(x) + 0.28 * gauss(r)]; });
+    members = Array.from({ length: KMAX }, () => {
+      const bs = Array.from({ length: pts.length }, () => pts[Math.floor(r() * pts.length)]);
+      const c = lstsq(bs.map(([x]) => feats(x)), bs.map(([, y]) => y), 1e-2);
+      return grid.map((x) => feats(x).reduce((t, v, i) => t + v * c[i], 0));
+    });
+    const mse = (pred) => pred.reduce((t, y, i) => t + (y - truth(grid[i])) ** 2, 0) / grid.length;
+    errSingle = members.reduce((t, m) => t + mse(m), 0) / KMAX;
+    errK = Array.from({ length: KMAX }, (_, k) => mse(grid.map((_, i) => { let s = 0; for (let j = 0; j <= k; j++) s += members[j][i]; return s / (k + 1); })));
+  }
+  build();
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const K = +kEl.value, X = scaler(0, 1, 40, 440), Y = scaler(-2, 2, H - 26, 14);
+    axes(ctx, X, Y, 0, 1, -2, 2, [0, 0.25, 0.5, 0.75, 1], [-2, -1, 0, 1, 2], (v) => v.toFixed(2));
+    const path = (arr, color, w) => { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); let on = false;
+      arr.forEach((y, i) => { if (Math.abs(y) > 2.2) { on = false; return; } on ? ctx.lineTo(X(grid[i]), Y(y)) : ctx.moveTo(X(grid[i]), Y(y)); on = true; }); ctx.stroke(); };
+    for (let j = 0; j < K; j++) path(members[j], "rgba(196,156,255,.35)", 1.2);
+    curve(ctx, X, Y, grid, truth, COL.dim, 1.6, [6, 5]);
+    path(grid.map((_, i) => { let s = 0; for (let j = 0; j < K; j++) s += members[j][i]; return s / K; }), COL.green, 3);
+    pts.forEach(([x, y]) => { ctx.fillStyle = COL.blue; ctx.beginPath(); ctx.arc(X(x), Y(y), 3.5, 0, 7); ctx.fill(); });
+    ctx.fillStyle = "rgba(11,15,20,.85)"; ctx.fillRect(44, 16, 300, 22);
+    ctx.font = FONT; ctx.fillStyle = COL.text; ctx.fillText(L(`${K} model${K > 1 ? "s" : ""}: test MSE ${errK[K - 1].toFixed(3)}`, `${K} 個模型：測試 MSE ${errK[K - 1].toFixed(3)}`), 50, 31);
+    // right: error vs K
+    const top = Math.max(errSingle, ...errK) * 1.1, X2 = scaler(1, KMAX, 500, W - 16), Y2 = scaler(0, top, H - 26, 30);
+    const st = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1].find((v) => v * 4 >= top) || 1, yt = [0, st, 2 * st, 3 * st].filter((v) => v <= top);
+    axes(ctx, X2, Y2, 1, KMAX, 0, top, [1, 5, 10, 15, 20, 25], yt, (v) => v, (v) => v.toFixed(2));
+    ctx.strokeStyle = COL.purple; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(X2(1), Y2(errSingle)); ctx.lineTo(X2(KMAX), Y2(errSingle)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = COL.green; ctx.lineWidth = 2.2; ctx.beginPath(); errK.forEach((e, k) => (k ? ctx.lineTo(X2(k + 1), Y2(e)) : ctx.moveTo(X2(k + 1), Y2(e)))); ctx.stroke();
+    ctx.fillStyle = COL.yellow; ctx.beginPath(); ctx.arc(X2(K), Y2(errK[K - 1]), 5, 0, 7); ctx.fill();
+    ctx.fillStyle = COL.dim; ctx.fillText(L("test MSE vs ensemble size", "測試 MSE vs ensemble 大小"), 500, 16); ctx.fillText("K", W - 24, H - 4);
+    ctx.fillStyle = COL.purple; ctx.fillText(L("average single model", "單一模型平均"), X2(9), Y2(errSingle) - 6);
+  }
+  onLang(draw); draw();
+})();
+
+/* ------------------------------------------------------------------
+   F6 toolbox · EMA of weights under noisy SGD
+------------------------------------------------------------------ */
+(function emaDemo() {
+  const cv = $("emaCanvas"); if (!cv) return;
+  const W = 720, H = 320, ctx = setupCanvas(cv, W, H), N = 500, eta = 0.08;
+  let seed = 9;
+  const beta = bindRange("emaBeta", (v) => v.toFixed(3), draw), noise = bindRange("emaNoise", (v) => v.toFixed(1), draw);
+  $("emaNew").addEventListener("click", () => { seed++; draw(); });
+  const a = 1, b = 6, th = Math.PI / 6, c = Math.cos(th), s = Math.sin(th);
+  const f = (x, y) => { const u = c * x + s * y, v = -s * x + c * y; return 0.5 * (a * u * u + b * v * v); };
+  const grad = (x, y) => { const u = c * x + s * y, v = -s * x + c * y; return [a * u * c - b * v * s, a * u * s + b * v * c]; };
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const r = mulberry32(seed), bt = +beta.value, sg = +noise.value;
+    let w = [-2.6, 1.3], e = w.slice();
+    const raw = [w.slice()], ema = [e.slice()];
+    for (let t = 0; t < N; t++) {
+      const g = grad(...w); w = [w[0] - eta * (g[0] + sg * gauss(r)), w[1] - eta * (g[1] + sg * gauss(r))];
+      e = [bt * e[0] + (1 - bt) * w[0], bt * e[1] + (1 - bt) * w[1]];
+      raw.push(w.slice()); ema.push(e.slice());
+    }
+    const X = scaler(-3, 3, 10, 410), Y = scaler(-2, 2, H - 10, 10);
+    ctx.save(); ctx.beginPath(); ctx.rect(10, 10, 400, H - 20); ctx.clip();
+    ctx.fillStyle = "#10161e"; ctx.fillRect(10, 10, 400, H - 20);
+    [0.02, 0.1, 0.3, 0.7, 1.4, 2.4, 3.6].forEach((lv, i) => {
+      ctx.strokeStyle = `rgba(110,168,254,${0.55 - i * 0.06})`; ctx.lineWidth = 1; ctx.beginPath();
+      for (let k = 0; k <= 80; k++) { const q = (2 * Math.PI * k) / 80, u = Math.sqrt((2 * lv) / a) * Math.cos(q), v = Math.sqrt((2 * lv) / b) * Math.sin(q); const x = c * u - s * v, y = s * u + c * v; k ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)); }
+      ctx.stroke();
+    });
+    ctx.fillStyle = "rgba(240,163,107,.55)"; raw.forEach(([x, y], t) => { if (t > 40) { ctx.beginPath(); ctx.arc(X(x), Y(y), 1.8, 0, 7); ctx.fill(); } });
+    ctx.strokeStyle = "rgba(240,163,107,.5)"; ctx.lineWidth = 1; ctx.beginPath(); raw.slice(0, 41).forEach(([x, y], t) => (t ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.stroke();
+    ctx.strokeStyle = COL.green; ctx.lineWidth = 2.5; ctx.beginPath(); ema.forEach(([x, y], t) => (t ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(X(0), Y(0), 4, 0, 7); ctx.fill();
+    ctx.restore();
+    // right: loss over steps (log)
+    const lo = -3, hi = 1, X2 = scaler(0, N, 470, W - 16), Y2 = scaler(lo, hi, H - 30, 26);
+    axes(ctx, X2, Y2, 0, N, lo, hi, [0, 100, 200, 300, 400, 500], [-3, -2, -1, 0, 1], (v) => v, (v) => "1e" + v);
+    const lg = (p) => Math.max(lo, Math.min(hi, Math.log10(f(...p) + 1e-9)));
+    ctx.strokeStyle = "rgba(240,163,107,.7)"; ctx.lineWidth = 1; ctx.beginPath(); raw.forEach((p, t) => (t ? ctx.lineTo(X2(t), Y2(lg(p))) : ctx.moveTo(X2(t), Y2(lg(p))))); ctx.stroke();
+    ctx.strokeStyle = COL.green; ctx.lineWidth = 2.2; ctx.beginPath(); ema.forEach((p, t) => (t ? ctx.lineTo(X2(t), Y2(lg(p))) : ctx.moveTo(X2(t), Y2(lg(p))))); ctx.stroke();
+    const tail = (arr) => arr.slice(N - 200).reduce((t, p) => t + f(...p), 0) / 200;
+    ctx.font = FONT; ctx.fillStyle = COL.dim; ctx.fillText(L("loss per step (log scale)", "每一步的 loss（對數尺度）"), 470, 16); ctx.fillText(L("step", "步數"), W - 40, H - 4);
+    legend(ctx, [[L("SGD weights", "SGD 權重"), COL.orange], [L(`EMA, β = ${bt.toFixed(3)}`, `EMA，β = ${bt.toFixed(3)}`), COL.green]], 560, 44);
+    ctx.fillStyle = "rgba(11,15,20,.85)"; ctx.fillRect(14, 14, 300, 40);
+    ctx.fillStyle = COL.orange; ctx.fillText(L(`SGD loss, last 200 steps: ${tail(raw).toFixed(4)}`, `SGD loss（最後 200 步）：${tail(raw).toFixed(4)}`), 20, 30);
+    ctx.fillStyle = COL.green; ctx.fillText(L(`EMA loss, last 200 steps: ${tail(ema).toFixed(4)}`, `EMA loss（最後 200 步）：${tail(ema).toFixed(4)}`), 20, 47);
+  }
+  onLang(draw); draw();
+})();

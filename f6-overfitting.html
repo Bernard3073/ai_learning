@@ -85,18 +85,209 @@
 <div class="lang-en">
 <h2>6. Toolbox (details in <a href="f7-regularization.html">Regularization</a>)</h2>
 <table><thead><tr><th>Lever</th><th>Examples</th></tr></thead><tbody><tr><td>More / better data</td><td>Collect, <strong>augment</strong>, clean labels</td></tr><tr><td>Constrain the model</td><td>Smaller model, weight decay, dropout, L1</td></tr><tr><td>Constrain training</td><td>Early stopping, lower LR, fewer epochs</td></tr><tr><td>Reuse knowledge</td><td>Transfer learning, pretraining, freezing layers</td></tr><tr><td>Average models</td><td>Ensembles, EMA of weights</td></tr></tbody></table>
+<p>Sections 7–10 look at four of these levers in more depth. Weight decay, dropout and L1 are covered in <a href="f7-regularization.html">Regularization</a>.</p>
 </div>
 <div class="lang-zh">
 <h2>6. 工具箱（細節見 <a href="f7-regularization.html">正則化</a>）</h2>
 <table><thead><tr><th>手段</th><th>例子</th></tr></thead><tbody><tr><td>更多 / 更好的資料</td><td>蒐集、<strong>資料增強</strong>、清理標籤</td></tr><tr><td>限制模型</td><td>較小模型、weight decay、dropout、L1</td></tr><tr><td>限制訓練</td><td>Early stopping、較低學習率、較少 epoch</td></tr><tr><td>重用知識</td><td>遷移學習、預訓練、凍結層</td></tr><tr><td>平均模型</td><td>Ensemble、權重 EMA</td></tr></tbody></table>
+<p>第 7–10 節會深入介紹其中四種手段。Weight decay、dropout 與 L1 請見 <a href="f7-regularization.html">正則化</a>。</p>
 </div>
 <div class="lang-en">
+<h2>7. Data augmentation</h2>
+<p>Create new training examples by applying <strong>label-preserving transformations</strong> to the ones you have. The model sees a slightly different version of each example every epoch, so it can't memorize exact pixels and learns the invariances you care about.</p>
+<table><thead><tr><th>Data</th><th>Common augmentations</th></tr></thead><tbody><tr><td>Images</td><td>Random crop / resize, horizontal flip, small rotation, color jitter, blur, Cutout / Random Erasing</td></tr><tr><td>Mixing</td><td><strong>Mixup</strong> (blend two images and their labels), <strong>CutMix</strong> (paste a patch, mix labels by area)</td></tr><tr><td>Policies</td><td>RandAugment, AutoAugment, TrivialAugment: pick random ops and strengths automatically</td></tr><tr><td>Text</td><td>Back-translation, synonym replacement, random deletion, token masking</td></tr><tr><td>Audio</td><td>Time shift, noise, SpecAugment (mask time / frequency bands)</td></tr><tr><td>3D / driving</td><td>Global rotation / scaling / flip of the scene, ground-truth sampling (paste objects from other scenes)</td></tr></tbody></table>
+<p><strong>Rules:</strong></p>
+<ul><li>The transform must <strong>not change the label</strong>: flipping a "6" makes a "9"; flipping a scene also flips left/right lanes, so boxes and camera parameters must be transformed too.</li><li>Apply augmentation <strong>only to the training set</strong>. Validation and test use the plain (deterministic) preprocessing.</li><li>Stronger models and longer training can take <strong>stronger</strong> augmentation; tiny models underfit with too much.</li><li>Test-time augmentation (TTA): average predictions over a few augmented views at inference for a small accuracy gain.</li></ul>
+<pre><code class="language-python">from torchvision import transforms as T
+train_tf = T.Compose([
+    T.RandomResizedCrop(224, scale=(0.5, 1.0)),
+    T.RandomHorizontalFlip(),
+    T.ColorJitter(0.3, 0.3, 0.3),
+    T.ToTensor(), T.Normalize(mean, std),
+    T.RandomErasing(p=0.25),
+])
+val_tf = T.Compose([T.Resize(256), T.CenterCrop(224), T.ToTensor(), T.Normalize(mean, std)])
+</code></pre>
+</div>
+<div class="lang-zh">
+<h2>7. 資料增強（Data augmentation）</h2>
+<p>對既有的訓練樣本施加<strong>不改變標籤的轉換</strong>來產生新樣本。模型每個 epoch 看到的都是稍有不同的版本，因此無法死記確切的像素，而會學到你在意的不變性。</p>
+<table><thead><tr><th>資料</th><th>常見的增強方式</th></tr></thead><tbody><tr><td>影像</td><td>隨機裁切／縮放、水平翻轉、小角度旋轉、色彩抖動、模糊、Cutout／Random Erasing</td></tr><tr><td>混合</td><td><strong>Mixup</strong>（混合兩張影像與其標籤）、<strong>CutMix</strong>（貼上一塊區域，依面積混合標籤）</td></tr><tr><td>策略</td><td>RandAugment、AutoAugment、TrivialAugment：自動隨機挑選操作與強度</td></tr><tr><td>文字</td><td>回譯、同義詞替換、隨機刪除、token 遮罩</td></tr><tr><td>音訊</td><td>時間平移、加雜訊、SpecAugment（遮蔽時間／頻率區段）</td></tr><tr><td>3D／自駕</td><td>場景整體旋轉／縮放／翻轉、ground-truth sampling（從其他場景貼入物件）</td></tr></tbody></table>
+<p><strong>原則：</strong></p>
+<ul><li>轉換<strong>不能改變標籤</strong>：把「6」翻轉會變成「9」；翻轉場景也會左右互換車道，因此框與相機參數也要一起轉換。</li><li><strong>只對訓練集</strong>做增強。驗證與測試使用一般（確定性的）前處理。</li><li>較強的模型與較長的訓練可以承受<strong>較強</strong>的增強；小模型增強太多會欠擬合。</li><li>測試時增強（TTA）：推論時對幾個增強版本的預測取平均，可小幅提升準確率。</li></ul>
+<pre><code class="language-python">from torchvision import transforms as T
+train_tf = T.Compose([
+    T.RandomResizedCrop(224, scale=(0.5, 1.0)),
+    T.RandomHorizontalFlip(),
+    T.ColorJitter(0.3, 0.3, 0.3),
+    T.ToTensor(), T.Normalize(mean, std),
+    T.RandomErasing(p=0.25),
+])
+val_tf = T.Compose([T.Resize(256), T.CenterCrop(224), T.ToTensor(), T.Normalize(mean, std)])
+</code></pre>
+</div>
+      <div class="demo" id="augDemo">
+        <div class="demo-head"><h4><span class="lang-en">Data augmentation: one photo, many training examples</span><span class="lang-zh">資料增強：一張照片，許多訓練樣本</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <canvas id="augCanvas"></canvas>
+        <div class="controls">
+          <label class="chk"><input type="checkbox" id="augFlip" checked> <span class="lang-en">flip</span><span class="lang-zh">翻轉</span></label>
+          <label class="chk"><input type="checkbox" id="augCrop" checked> <span class="lang-en">random crop</span><span class="lang-zh">隨機裁切</span></label>
+          <label class="chk"><input type="checkbox" id="augRot" checked> <span class="lang-en">rotate</span><span class="lang-zh">旋轉</span></label>
+          <label class="chk"><input type="checkbox" id="augColor" checked> <span class="lang-en">color jitter</span><span class="lang-zh">色彩抖動</span></label>
+          <label class="chk"><input type="checkbox" id="augCut"> <span class="lang-en">cutout</span><span class="lang-zh">Cutout</span></label>
+          <label class="chk"><input type="checkbox" id="augMix"> <span class="lang-en">mixup</span><span class="lang-zh">Mixup</span></label>
+          <button class="btn" id="augNew"><span class="lang-en">New batch</span><span class="lang-zh">新的一批</span></button>
+        </div>
+        <div class="readout"><span class="lang-en">The top-left tile is the original. Every other tile is what the model might see in one epoch. Mixup blends in a second image and mixes the labels by the same ratio.</span><span class="lang-zh">左上角是原圖，其餘每一格都是模型在某個 epoch 可能看到的版本。Mixup 會混入第二張影像，並以相同比例混合標籤。</span></div>
+      </div>
+<div class="lang-en">
+<h2>8. Early stopping</h2>
+<p>Watch the validation metric during training and <strong>stop when it hasn't improved for <code>patience</code> epochs</strong>, then restore the best checkpoint.</p>
+<ul><li>It limits how far the weights can move from their initialization, so it acts like an L2 penalty: fewer steps ≈ a simpler model.</li><li><strong>Patience</strong> trades off noise against wasted compute: too small stops on a random bump, too large trains long after the best epoch. Typical: 5–20 epochs, or a few evaluation rounds.</li><li>Use a <strong>min_delta</strong>: only count an improvement if it beats the best by a small margin.</li><li>Always <strong>save the best checkpoint</strong>, not the last one.</li><li>With a cosine or step schedule, the val curve can plateau and then improve after the lr drops; set patience with the schedule in mind, or just train the full schedule and pick the best checkpoint.</li></ul>
+<pre><code class="language-python">best, bad, patience = float(&quot;inf&quot;), 0, 10
+for epoch in range(max_epochs):
+    train_one_epoch()
+    val = evaluate()
+    if val &lt; best - 1e-4:
+        best, bad = val, 0
+        torch.save(model.state_dict(), &quot;best.pt&quot;)
+    else:
+        bad += 1
+        if bad &gt;= patience: break
+model.load_state_dict(torch.load(&quot;best.pt&quot;))
+</code></pre>
+</div>
+<div class="lang-zh">
+<h2>8. Early stopping（提前停止）</h2>
+<p>訓練時監看驗證指標，<strong>當它連續 <code>patience</code> 個 epoch 沒有進步就停止</strong>，並還原最佳的 checkpoint。</p>
+<ul><li>它限制了權重能離初始值多遠，因此效果類似 L2 懲罰：步數較少 ≈ 較簡單的模型。</li><li><strong>Patience</strong> 在雜訊與浪費的運算之間取捨：太小會因隨機的波動而停下，太大則會在最佳 epoch 之後訓練很久。常見值：5–20 個 epoch，或幾次評估。</li><li>使用 <strong>min_delta</strong>：只有比最佳值好超過一小段差距才算進步。</li><li>一律<strong>儲存最佳 checkpoint</strong>，而不是最後一個。</li><li>搭配 cosine 或階梯排程時，驗證曲線可能先停滯，等 lr 降低後再進步；設定 patience 時要考慮排程，或乾脆跑完整個排程再挑最佳 checkpoint。</li></ul>
+<pre><code class="language-python">best, bad, patience = float(&quot;inf&quot;), 0, 10
+for epoch in range(max_epochs):
+    train_one_epoch()
+    val = evaluate()
+    if val &lt; best - 1e-4:
+        best, bad = val, 0
+        torch.save(model.state_dict(), &quot;best.pt&quot;)
+    else:
+        bad += 1
+        if bad &gt;= patience: break
+model.load_state_dict(torch.load(&quot;best.pt&quot;))
+</code></pre>
+</div>
+      <div class="demo" id="esDemo">
+        <div class="demo-head"><h4><span class="lang-en">Early stopping: patience and the best checkpoint</span><span class="lang-zh">Early stopping：patience 與最佳 checkpoint</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <canvas id="esCanvas"></canvas>
+        <div class="controls">
+          <label><span class="lang-en">Patience (epochs)</span><span class="lang-zh">Patience（epoch）</span> <input type="range" id="esPat" min="1" max="30" step="1" value="10"><output id="esPatOut"></output></label>
+          <label><span class="lang-en">Val noise</span><span class="lang-zh">驗證雜訊</span> <input type="range" id="esNoise" min="0" max="0.12" step="0.01" value="0.04"><output id="esNoiseOut"></output></label>
+          <button class="btn" id="esNew"><span class="lang-en">New run</span><span class="lang-zh">重新跑一次</span></button>
+        </div>
+        <div class="readout"><span class="lang-en">Training stops once the validation loss has gone patience epochs without a new best, then the best checkpoint is restored. The faded part is what would have happened had training continued.</span><span class="lang-zh">當驗證 loss 連續 patience 個 epoch 沒有創新低時就停止訓練，並還原最佳 checkpoint。淡色部分是繼續訓練的話會發生的情況。</span></div>
+      </div>
+<div class="lang-en">
+<h2>9. Transfer learning and freezing layers</h2>
+<p>Start from a model <strong>pretrained on a large dataset</strong> (ImageNet, CLIP, a language model) instead of random weights. Early layers learn generic features (edges, textures, syntax), later layers learn task-specific ones, so most of the knowledge carries over and far less data is needed.</p>
+<table><thead><tr><th>Strategy</th><th>What trains</th><th>When</th></tr></thead><tbody><tr><td><strong>Feature extraction / linear probe</strong></td><td>Only the new head; backbone frozen</td><td>Very little data, task similar to pretraining</td></tr><tr><td><strong>Partial fine-tuning</strong></td><td>Head + the last few blocks</td><td>Moderate data, or a somewhat different task</td></tr><tr><td><strong>Full fine-tuning</strong></td><td>Everything, with a small lr</td><td>Plenty of data, or a different domain</td></tr><tr><td><strong>Parameter-efficient (LoRA, adapters)</strong></td><td>Small added modules; backbone frozen</td><td>Very large models, limited memory</td></tr></tbody></table>
+<p><strong>Practical tips:</strong></p>
+<ul><li>Use a <strong>lower lr</strong> than training from scratch (e.g. 1e-5 to 1e-4 with AdamW), and often <strong>discriminative learning rates</strong>: smaller for early layers, larger for the head.</li><li><strong>Gradual unfreezing:</strong> train the head first, then unfreeze deeper blocks one at a time.</li><li>Keep the pretraining <strong>preprocessing</strong> (input size, normalization mean/std).</li><li>With a frozen backbone, keep its BatchNorm layers in eval mode so their running statistics don't drift on small batches.</li></ul>
+<pre><code class="language-python">model = torchvision.models.resnet50(weights=&quot;IMAGENET1K_V2&quot;)
+for p in model.parameters(): p.requires_grad = False          # freeze backbone
+model.fc = nn.Linear(model.fc.in_features, num_classes)       # new head (trainable)
+for p in model.layer4.parameters(): p.requires_grad = True    # partial fine-tune
+opt = torch.optim.AdamW([
+    {&quot;params&quot;: model.layer4.parameters(), &quot;lr&quot;: 1e-5},
+    {&quot;params&quot;: model.fc.parameters(), &quot;lr&quot;: 1e-3},
+], weight_decay=0.01)
+</code></pre>
+</div>
+<div class="lang-zh">
+<h2>9. 遷移學習與凍結層</h2>
+<p>從<strong>在大型資料集上預訓練</strong>的模型（ImageNet、CLIP、語言模型）開始，而不是隨機權重。前面的層學到通用特徵（邊緣、紋理、語法），後面的層學到任務特定的特徵，因此大部分知識可以沿用，所需資料也少得多。</p>
+<table><thead><tr><th>策略</th><th>訓練哪些部分</th><th>適用時機</th></tr></thead><tbody><tr><td><strong>特徵擷取／linear probe</strong></td><td>只有新的 head；骨幹凍結</td><td>資料極少，任務與預訓練相似</td></tr><tr><td><strong>部分 fine-tuning</strong></td><td>Head + 最後幾個 block</td><td>資料中等，或任務有些不同</td></tr><tr><td><strong>完整 fine-tuning</strong></td><td>全部，使用小的 lr</td><td>資料充足，或領域差異大</td></tr><tr><td><strong>參數高效（LoRA、adapter）</strong></td><td>額外加入的小模組；骨幹凍結</td><td>超大模型、記憶體有限</td></tr></tbody></table>
+<p><strong>實用技巧：</strong></p>
+<ul><li>使用比從頭訓練<strong>更低的 lr</strong>（例如 AdamW 1e-5 到 1e-4），並常搭配<strong>分層學習率</strong>：前面的層較小，head 較大。</li><li><strong>逐步解凍：</strong> 先訓練 head，再一次解凍一個較深的 block。</li><li>保留預訓練時的<strong>前處理</strong>（輸入大小、正規化的 mean/std）。</li><li>骨幹凍結時，讓其 BatchNorm 保持 eval 模式，避免小 batch 讓 running statistics 漂移。</li></ul>
+<pre><code class="language-python">model = torchvision.models.resnet50(weights=&quot;IMAGENET1K_V2&quot;)
+for p in model.parameters(): p.requires_grad = False          # 凍結骨幹
+model.fc = nn.Linear(model.fc.in_features, num_classes)       # 新的 head（可訓練）
+for p in model.layer4.parameters(): p.requires_grad = True    # 部分 fine-tune
+opt = torch.optim.AdamW([
+    {&quot;params&quot;: model.layer4.parameters(), &quot;lr&quot;: 1e-5},
+    {&quot;params&quot;: model.fc.parameters(), &quot;lr&quot;: 1e-3},
+], weight_decay=0.01)
+</code></pre>
+</div>
+      <div class="demo" id="tlDemo">
+        <div class="demo-head"><h4><span class="lang-en">Transfer learning: what to freeze and what to train</span><span class="lang-zh">遷移學習：凍結什麼、訓練什麼</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <canvas id="tlCanvas"></canvas>
+        <div class="controls">
+          <button class="btn on" id="tlProbe"><span class="lang-en">Linear probe</span><span class="lang-zh">Linear probe</span></button>
+          <button class="btn" id="tlPartial"><span class="lang-en">Partial fine-tune</span><span class="lang-zh">部分 fine-tune</span></button>
+          <button class="btn" id="tlFull"><span class="lang-en">Full fine-tune</span><span class="lang-zh">完整 fine-tune</span></button>
+        </div>
+        <div class="readout"><span class="lang-en">A ResNet-50 pretrained on ImageNet with a new 10-class head. Gray blocks are frozen. Bars show each trainable block's learning rate (log scale). Click a cell of the chart to see which strategy fits your data.</span><span class="lang-zh">一個在 ImageNet 上預訓練的 ResNet-50，接上新的 10 類 head。灰色區塊為凍結。長條表示每個可訓練區塊的學習率（對數尺度）。點選圖表中的格子，看看哪種策略適合你的資料。</span></div>
+      </div>
+<div class="lang-en">
+<h2>10. Ensembles and weight EMA</h2>
+<p><strong>Ensembles</strong> train several models and average their predictions. Each overfit model makes different errors; averaging cancels much of the variance part of the error while keeping the bias.</p>
+<ul><li>Sources of diversity: different seeds, data order, bootstrap samples (<strong>bagging</strong>), hyperparameters or architectures.</li><li>Typical gain: a few points of accuracy and better-calibrated probabilities, at \(K\times\) the inference cost.</li><li>Cheaper variants: <strong>snapshot ensembles</strong> (checkpoints from a cyclic schedule), MC dropout (keep dropout on at test time and average), <strong>knowledge distillation</strong> (train one small model to imitate the ensemble).</li></ul>
+<p><strong>EMA of weights</strong> keeps a running average of the parameters during training and evaluates with the average:</p>
+<div class="math-block">$$
+\theta_{\text{EMA}} \leftarrow \beta\,\theta_{\text{EMA}} + (1-\beta)\,\theta
+$$</div>
+<ul><li>SGD noise makes the weights bounce around the bottom of the loss valley; the average sits closer to the center, which usually generalizes better. It is like an ensemble over time, at <strong>no extra inference cost</strong>.</li><li>Typical \(\beta\): 0.999 to 0.9999 (averages over roughly the last \(1/(1-\beta)\) steps). Used in YOLO, DETR-style detectors, diffusion models and self-supervised learning.</li><li><strong>SWA</strong> (stochastic weight averaging) is the same idea with an equal-weight average over the last epochs.</li></ul>
+<pre><code class="language-python">ema = torch.optim.swa_utils.AveragedModel(
+    model, multi_avg_fn=torch.optim.swa_utils.get_ema_multi_avg_fn(0.999))
+for x, y in loader:
+    loss = criterion(model(x), y)
+    opt.zero_grad(); loss.backward(); opt.step()
+    ema.update_parameters(model)
+evaluate(ema.module)      # (re-estimate BatchNorm stats with torch.optim.swa_utils.update_bn if needed)
+</code></pre>
+</div>
+<div class="lang-zh">
+<h2>10. Ensemble 與權重 EMA</h2>
+<p><strong>Ensemble</strong> 訓練多個模型並平均它們的預測。每個過擬合的模型犯的錯不同；取平均能抵消大部分誤差中的變異部分，同時保留偏差。</p>
+<ul><li>多樣性的來源：不同 seed、資料順序、bootstrap 抽樣（<strong>bagging</strong>）、超參數或架構。</li><li>常見效益：準確率提升幾個百分點、機率校準更好，代價是 \(K\) 倍的推論成本。</li><li>較便宜的變形：<strong>snapshot ensemble</strong>（循環排程中的多個 checkpoint）、MC dropout（測試時保持 dropout 開啟並取平均）、<strong>知識蒸餾</strong>（訓練一個小模型去模仿 ensemble）。</li></ul>
+<p><strong>權重 EMA</strong> 在訓練過程中維護參數的移動平均，並用平均後的權重來評估：</p>
+<div class="math-block">$$
+\theta_{\text{EMA}} \leftarrow \beta\,\theta_{\text{EMA}} + (1-\beta)\,\theta
+$$</div>
+<ul><li>SGD 的雜訊讓權重在 loss 山谷底部來回跳動；平均值更靠近中心，通常泛化得更好。它就像跨時間的 ensemble，而且<strong>不增加推論成本</strong>。</li><li>常見 \(\beta\)：0.999 到 0.9999（大約平均最近 \(1/(1-\beta)\) 步）。用於 YOLO、DETR 類偵測器、擴散模型與自監督學習。</li><li><strong>SWA</strong>（stochastic weight averaging）是同樣的概念，改為對最後幾個 epoch 做等權重平均。</li></ul>
+<pre><code class="language-python">ema = torch.optim.swa_utils.AveragedModel(
+    model, multi_avg_fn=torch.optim.swa_utils.get_ema_multi_avg_fn(0.999))
+for x, y in loader:
+    loss = criterion(model(x), y)
+    opt.zero_grad(); loss.backward(); opt.step()
+    ema.update_parameters(model)
+evaluate(ema.module)      # （必要時用 torch.optim.swa_utils.update_bn 重新估計 BatchNorm 統計量）
+</code></pre>
+</div>
+      <div class="demo" id="ensDemo">
+        <div class="demo-head"><h4><span class="lang-en">Ensembles: averaging overfit models cancels their variance</span><span class="lang-zh">Ensemble：平均過擬合的模型能抵消變異</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <canvas id="ensCanvas"></canvas>
+        <div class="controls">
+          <label><span class="lang-en">Models in the ensemble K</span><span class="lang-zh">Ensemble 模型數 K</span> <input type="range" id="ensK" min="1" max="25" step="1" value="8"><output id="ensKOut"></output></label>
+          <button class="btn" id="ensNew"><span class="lang-en">New sample</span><span class="lang-zh">重新抽樣</span></button>
+        </div>
+        <div class="readout"><span class="lang-en">Each faint curve is a degree-9 polynomial fit to a different bootstrap sample of the same 25 points. Individually they overfit; their average (green) is much closer to the true curve.</span><span class="lang-zh">每條淡色曲線都是對同樣 25 個點的不同 bootstrap 樣本做 9 次多項式擬合。單獨來看都過擬合；它們的平均（綠色）則更接近真實曲線。</span></div>
+      </div>
+      <div class="demo" id="emaDemo">
+        <div class="demo-head"><h4><span class="lang-en">Weight EMA: the average sits closer to the bottom</span><span class="lang-zh">權重 EMA：平均值更靠近谷底</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <canvas id="emaCanvas"></canvas>
+        <div class="controls">
+          <label><span class="lang-en">EMA decay β</span><span class="lang-zh">EMA 衰減 β</span> <input type="range" id="emaBeta" min="0.8" max="0.995" step="0.005" value="0.97"><output id="emaBetaOut"></output></label>
+          <label><span class="lang-en">Gradient noise</span><span class="lang-zh">梯度雜訊</span> <input type="range" id="emaNoise" min="0.5" max="4" step="0.1" value="2"><output id="emaNoiseOut"></output></label>
+          <button class="btn" id="emaNew"><span class="lang-en">New run</span><span class="lang-zh">重新跑一次</span></button>
+        </div>
+        <div class="readout"><span class="lang-en">Noisy SGD (orange) keeps bouncing around the bottom of the valley. The EMA of the same weights (green) follows a smooth path and settles nearer the minimum, at no extra inference cost.</span><span class="lang-zh">有雜訊的 SGD（橘色）一直在山谷底部來回跳動。同一組權重的 EMA（綠色）走出平滑的路徑，停在更靠近最低點的位置，且不增加推論成本。</span></div>
+      </div>
+<div class="lang-en">
 <h2>Cheat sheet</h2>
-<ul><li>Overfit = train good, val bad. Underfit = both bad</li><li>Always evaluate on held-out data and pick the checkpoint by val</li><li>High variance → more data/regularization. High bias → more capacity/training</li><li>Watch for leakage before trusting a great val score</li></ul>
+<ul><li>Overfit = train good, val bad. Underfit = both bad</li><li>Always evaluate on held-out data and pick the checkpoint by val</li><li>High variance → more data/regularization. High bias → more capacity/training</li><li>Watch for leakage before trusting a great val score</li><li>Cheapest wins first: augmentation, early stopping (save the best checkpoint) and a pretrained start</li><li>Ensembles cut variance at K× inference cost; weight EMA gets much of the gain for free</li></ul>
 </div>
 <div class="lang-zh">
 <h2>速查表（Cheat sheet）</h2>
-<ul><li>過擬合＝訓練好、驗證差。欠擬合＝兩者都差</li><li>一律在保留資料上評估，並依驗證分數選 checkpoint</li><li>高變異 → 更多資料/正則化。高偏差 → 更多容量/訓練</li><li>相信漂亮的驗證分數之前，先排除洩漏</li></ul>
+<ul><li>過擬合＝訓練好、驗證差。欠擬合＝兩者都差</li><li>一律在保留資料上評估，並依驗證分數選 checkpoint</li><li>高變異 → 更多資料/正則化。高偏差 → 更多容量/訓練</li><li>相信漂亮的驗證分數之前，先排除洩漏</li><li>先用最便宜的手段：資料增強、early stopping（儲存最佳 checkpoint）、從預訓練權重開始</li><li>Ensemble 以 K 倍推論成本降低變異；權重 EMA 免費拿到大部分好處</li></ul>
 </div>
       <div class="page-nav">
         <a href="f5-normalization.html"><span><span class="lang-en">← Previous</span><span class="lang-zh">← 上一頁</span></span> <span class="lang-en">F5 · Normalization & Initialization</span><span class="lang-zh">F5 · 正規化與初始化</span></a>

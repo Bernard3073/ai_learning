@@ -289,6 +289,38 @@ F9_SEARCH = demo("searchDemo", "Grid vs random search with the same budget", "�
     "Background: validation accuracy. Only the learning rate (x) really matters; dropout (y) barely does. The strip on top projects every run onto the lr axis: a grid repeats the same few lr values, random search tries a new one every run.",
     "背景：驗證準確率。只有學習率（x）真正重要，dropout（y）影響很小。上方的長條把每次實驗投影到 lr 軸：網格一直重複少數幾個 lr 值，隨機搜尋則每次都試新的值。")
 
+# ---------- F6 toolbox ----------
+F6_AUG = demo("augDemo", "Data augmentation: one photo, many training examples", "資料增強：一張照片，許多訓練樣本",
+    canvas("augCanvas") + "\n" + controls(
+        chk("augFlip", "flip", "翻轉", True), chk("augCrop", "random crop", "隨機裁切", True), chk("augRot", "rotate", "旋轉", True),
+        chk("augColor", "color jitter", "色彩抖動", True), chk("augCut", "cutout", "Cutout"), chk("augMix", "mixup", "Mixup"),
+        btn("augNew", "New batch", "新的一批")),
+    "The top-left tile is the original. Every other tile is what the model might see in one epoch. Mixup blends in a second image and mixes the labels by the same ratio.",
+    "左上角是原圖，其餘每一格都是模型在某個 epoch 可能看到的版本。Mixup 會混入第二張影像，並以相同比例混合標籤。")
+
+F6_ES = demo("esDemo", "Early stopping: patience and the best checkpoint", "Early stopping：patience 與最佳 checkpoint",
+    canvas("esCanvas") + "\n" + controls(rng("esPat", "Patience (epochs)", "Patience（epoch）", 1, 30, 1, 10),
+        rng("esNoise", "Val noise", "驗證雜訊", 0, 0.12, 0.01, 0.04), btn("esNew", "New run", "重新跑一次")),
+    "Training stops once the validation loss has gone patience epochs without a new best, then the best checkpoint is restored. The faded part is what would have happened had training continued.",
+    "當驗證 loss 連續 patience 個 epoch 沒有創新低時就停止訓練，並還原最佳 checkpoint。淡色部分是繼續訓練的話會發生的情況。")
+
+F6_TL = demo("tlDemo", "Transfer learning: what to freeze and what to train", "遷移學習：凍結什麼、訓練什麼",
+    canvas("tlCanvas") + "\n" + controls(btn("tlProbe", "Linear probe", "Linear probe", True), btn("tlPartial", "Partial fine-tune", "部分 fine-tune"),
+        btn("tlFull", "Full fine-tune", "完整 fine-tune")),
+    "A ResNet-50 pretrained on ImageNet with a new 10-class head. Gray blocks are frozen. Bars show each trainable block's learning rate (log scale). Click a cell of the chart to see which strategy fits your data.",
+    "一個在 ImageNet 上預訓練的 ResNet-50，接上新的 10 類 head。灰色區塊為凍結。長條表示每個可訓練區塊的學習率（對數尺度）。點選圖表中的格子，看看哪種策略適合你的資料。")
+
+F6_ENS = demo("ensDemo", "Ensembles: averaging overfit models cancels their variance", "Ensemble：平均過擬合的模型能抵消變異",
+    canvas("ensCanvas") + "\n" + controls(rng("ensK", "Models in the ensemble K", "Ensemble 模型數 K", 1, 25, 1, 8), btn("ensNew", "New sample", "重新抽樣")),
+    "Each faint curve is a degree-9 polynomial fit to a different bootstrap sample of the same 25 points. Individually they overfit; their average (green) is much closer to the true curve.",
+    "每條淡色曲線都是對同樣 25 個點的不同 bootstrap 樣本做 9 次多項式擬合。單獨來看都過擬合；它們的平均（綠色）則更接近真實曲線。")
+
+F6_EMA = demo("emaDemo", "Weight EMA: the average sits closer to the bottom", "權重 EMA：平均值更靠近谷底",
+    canvas("emaCanvas") + "\n" + controls(rng("emaBeta", "EMA decay β", "EMA 衰減 β", 0.8, 0.995, 0.005, 0.97),
+        rng("emaNoise", "Gradient noise", "梯度雜訊", 0.5, 4, 0.1, 2), btn("emaNew", "New run", "重新跑一次")),
+    "Noisy SGD (orange) keeps bouncing around the bottom of the valley. The EMA of the same weights (green) follows a smooth path and settles nearer the minimum, at no extra inference cost.",
+    "有雜訊的 SGD（橘色）一直在山谷底部來回跳動。同一組權重的 EMA（綠色）走出平滑的路徑，停在更靠近最低點的位置，且不增加推論成本。")
+
 GRAPHICS = {
     "fundamentals.html": {1: ROADMAP},
     "f1-training.html": {1: F1_LOSS, 2: F1_GD, 3: F1_BACKPROP},
@@ -296,7 +328,7 @@ GRAPHICS = {
     "f3-learning-rate.html": {1: F3_LR, 3: F3_SCHED},
     "f4-adamw.html": {3: F4_FLOW + "\n" + F4_DECAY},
     "f5-normalization.html": {1: F5_INIT, 3: F5_NORM},
-    "f6-overfitting.html": {2: F6_POLY},
+    "f6-overfitting.html": {2: F6_POLY, 7: F6_AUG, 8: F6_ES, 9: F6_TL, 10: F6_ENS + "\n" + F6_EMA},
     "f7-regularization.html": {3: F7_GEO, 4: F7_DROP},
     "f8-metrics.html": {4: F8_THR},
     "f9-tuning.html": {2: F9_FLOW, 3: F9_LRF, 4: F9_CURVES, 6: F9_SEARCH},
