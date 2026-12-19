@@ -25,16 +25,27 @@ const NAV = [
     ],
   },
   {
+    group: "Depth-based BEV",
+    links: [
+      { href: "depth-bev.html", label: "Overview · LSS vs BEVDepth" },
+      { href: "lss.html", label: "5 · Lift-Splat-Shoot (LSS)" },
+      { href: "bevdepth.html", label: "6 · BEVDepth" },
+    ],
+  },
+  {
     group: "Appendix",
     links: [
       { href: "resources.html", label: "Resources & Glossary" },
+      { href: "depth-bev.html#compare", label: "LSS vs BEVDepth vs BEVFormer" },
+      { href: "bevdepth.html#qa", label: "Self-test Q&A (LSS / BEVDepth)" },
     ],
   },
 ];
 
 function currentPage() {
   const p = location.pathname.split("/").pop();
-  return p === "" ? "index.html" : p;
+  if (p === "") return "index.html";
+  return p.endsWith(".html") ? p : p + ".html";
 }
 
 function buildSidebar() {
@@ -65,6 +76,24 @@ function wireMenu() {
   aside.addEventListener("click", (e) => {
     if (e.target.classList.contains("nav-link")) aside.classList.remove("open");
   });
+}
+
+/* Size a canvas for crisp rendering; returns ctx in CSS-pixel coordinates (used by LSS / BEVDepth demos) */
+function setupCanvas(cv, w, h) {
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = w * dpr; cv.height = h * dpr;
+  cv.style.aspectRatio = `${w} / ${h}`;
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+
+/* viridis-like colormap, t in [0,1] */
+function cmap(t) {
+  t = Math.max(0, Math.min(1, t));
+  const stops = [[13,17,23],[40,60,130],[50,130,190],[90,200,170],[230,230,110],[255,250,220]];
+  const x = t * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x)), f = x - i;
+  const a = stops[i], b = stops[i + 1];
+  return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(",")})`;
 }
 
 function renderMath() {

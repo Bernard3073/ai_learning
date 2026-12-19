@@ -246,3 +246,47 @@ tr:hover td { background: var(--bg-soft); }
 .dgm-title { fill: #fff; font-size: 13px; font-weight: 700; font-family: inherit; }
 .dgm-line { stroke: var(--text-dim); stroke-width: 1.5; fill: none; }
 .dgm-line-accent { stroke: var(--accent); stroke-width: 2; fill: none; }
+
+/* ============ Interactive demos ============ */
+.demo {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 20px; margin: 1.8em 0;
+}
+.demo-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.demo-head h4 { margin: 0; color: #fff; font-size: 1rem; }
+.demo-head .badge {
+  font-size: .7rem; text-transform: uppercase; letter-spacing: 1px; color: #06121f;
+  background: var(--accent-2); padding: 2px 8px; border-radius: 999px; font-weight: 700;
+}
+.demo canvas { width: 100%; display: block; margin: 12px 0 6px; border-radius: 8px; background: #0b0f14; }
+.controls { display: flex; flex-wrap: wrap; gap: 14px 24px; margin-top: 10px; align-items: center; }
+.controls label { font-size: .85rem; color: var(--text-dim); display: flex; align-items: center; gap: 10px; }
+.controls input[type=range] { accent-color: var(--accent); width: 160px; }
+.controls output { color: #fff; font-variant-numeric: tabular-nums; min-width: 3.5em; display: inline-block; }
+.controls .chk { gap: 6px; }
+.btn {
+  background: var(--bg-card); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 14px; font: inherit; font-size: .85rem; cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.on { border-color: var(--accent); background: rgba(110,168,254,.15); color: #fff; }
+.readout { font-size: .85rem; color: var(--text-dim); margin-top: 8px; }
+.readout b { color: #fff; font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: .8rem; color: var(--text-dim); margin-top: 6px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+/* cumsum stepper table */
+.steptbl { width: auto; margin: 12px 0; font-variant-numeric: tabular-nums; }
+.steptbl th, .steptbl td { text-align: center; padding: 6px 10px; }
+.steptbl td.hl { background: rgba(126,231,199,.18); color: #fff; font-weight: 700; }
+.steptbl td.dim { opacity: .35; }
+.steptbl th.rowh { text-align: right; color: var(--text-dim); background: transparent; font-weight: 500; }
+
+.vs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.vs .card h3 { margin-top: 0; }
+@media (max-width: 700px) { .vs { grid-template-columns: 1fr; } }
+details.qa { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; margin: 10px 0; }
+details.qa summary { cursor: pointer; color: #fff; font-weight: 600; }
+details.qa[open] summary { margin-bottom: 6px; }
+.dgm-line-2 { stroke: var(--accent-2); stroke-width: 2; fill: none; }
+.dgm-line-3 { stroke: var(--accent-3); stroke-width: 2; fill: none; }

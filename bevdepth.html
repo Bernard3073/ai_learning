@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>6 · BEVDepth · Attention Atlas</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+</head>
+<body>
+  <button class="menu-toggle" aria-label="Menu">☰</button>
+  <aside id="sidebar"></aside>
+  <main>
+    <article>
+      <div class="eyebrow">Chapter 6 · Reliable depth</div>
+      <h1>BEVDepth</h1>
+      <p class="lead">
+        <em>"BEVDepth: Acquisition of Reliable Depth for Multi-view 3D Object Detection"</em> (Li et al., Megvii,
+        AAAI 2023). BEVDepth keeps the LSS lift-splat pipeline but asks why the learned depth is so poor. It then
+        fixes the depth with <strong>explicit LiDAR supervision</strong>, a <strong>camera-aware</strong> depth network,
+        and a <strong>depth refinement</strong> module. It also adds a fast CUDA voxel pooling and multi-frame fusion.
+      </p>
+      <div class="pills">
+        <span class="pill">LSS / BEVDet lineage</span>
+        <span class="pill">LiDAR depth supervision</span>
+        <span class="pill">Camera-aware DepthNet</span>
+        <span class="pill">Efficient voxel pooling</span>
+        <span class="pill">nuScenes test 60.9% NDS</span>
+      </div>
+
+      <h2>Motivation: the depth in LSS-style detectors is barely learned</h2>
+      <p>BEVDet applied LSS to 3D detection, and its depth is trained only through the detection loss. The
+        BEVDepth authors measured that depth against LiDAR and found it was poor. They also found that detection
+        still worked reasonably well even when the learned depth was replaced with much weaker alternatives.
+        Their diagnosis had three parts:</p>
+      <div class="grid">
+        <div class="card"><h3>Inaccurate</h3><p>Implicit depth is noisy and only roughly right. Features land in the
+          wrong BEV cells, so boxes are poorly localized.</p></div>
+        <div class="card"><h3>Over-fitting</h3><p>With no direct depth signal, the depth head over-fits to a few
+          image regions and generalizes poorly.</p></div>
+        <div class="card"><h3>Imprecise BEV semantics</h3><p>Smeared depth blurs object features along camera rays,
+          so the BEV map loses the object's semantics.</p></div>
+      </div>
+
+      <div class="demo">
+        <div class="demo-head"><h4>Implicit vs supervised depth along one ray</h4><span class="badge">Interactive</span></div>
+        <canvas id="cmpCanvas"></canvas>
+        <div class="controls">
+          <label>True depth <input type="range" id="cmpZ" min="4" max="55" step="0.5" value="22"><output id="cmpZOut"></output></label>
+          <button class="btn on" id="cmpImp">Implicit (LSS / BEVDet)</button>
+          <button class="btn on" id="cmpExp">Supervised (BEVDepth)</button>
+        </div>
+        <div class="readout">A schematic illustration rather than real network output. The implicit distribution is broad
+          and can peak in the wrong place. The supervised distribution is trained toward the one-hot LiDAR bin.</div>
+      </div>
+
+      <h2>Architecture</h2>
+      <figure>
+        <svg viewBox="0 0 760 330" role="img" aria-label="BEVDepth architecture">
+          <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9aa7b4"/></marker></defs>
+          <rect class="dgm-box" x="10" y="120" width="92" height="60" rx="8"/>
+          <text class="dgm-title" x="56" y="146" text-anchor="middle">6 images</text>
+          <text class="dgm-text-sm" x="56" y="163" text-anchor="middle">256×704</text>
+          <path class="dgm-line" d="M102 150 H124" marker-end="url(#ar)"/>
+          <rect class="dgm-accent" x="126" y="120" width="96" height="60" rx="8"/>
+          <text class="dgm-title" x="174" y="144" text-anchor="middle">Backbone</text>
+          <text class="dgm-text-sm" x="174" y="161" text-anchor="middle">ResNet + FPN /16</text>
+          <path class="dgm-line" d="M222 140 L250 92" marker-end="url(#ar)"/>
+          <path class="dgm-line" d="M222 160 L250 208" marker-end="url(#ar)"/>
+          <rect class="dgm-box" x="252" y="62" width="128" height="52" rx="8"/>
+          <text class="dgm-title" x="316" y="84" text-anchor="middle">Context Net</text>
+          <text class="dgm-text-sm" x="316" y="101" text-anchor="middle">SE(camera) → C=80</text>
+          <rect class="dgm-accent2" x="252" y="186" width="128" height="52" rx="8"/>
+          <text class="dgm-title" x="316" y="208" text-anchor="middle">Depth Net</text>
+          <text class="dgm-text-sm" x="316" y="225" text-anchor="middle">SE(camera) → D=112</text>
+          <rect class="dgm-accent3" x="252" y="270" width="128" height="44" rx="8"/>
+          <text class="dgm-text-sm" x="316" y="289" text-anchor="middle">MLP(K, R, t, aug)</text>
+          <text class="dgm-text-sm" x="316" y="304" text-anchor="middle">camera embedding</text>
+          <path class="dgm-line-3" d="M316 270 V240" marker-end="url(#ar)"/>
+          <path class="dgm-line-3" d="M262 270 C230 230, 230 140, 252 100" marker-end="url(#ar)" stroke-dasharray="4 3"/>
+          <rect class="dgm-accent2" x="400" y="262" width="130" height="52" rx="8" stroke-dasharray="5 3"/>
+          <text class="dgm-text-sm" x="465" y="283" text-anchor="middle">LiDAR → GT depth</text>
+          <text class="dgm-text-sm" x="465" y="299" text-anchor="middle">BCE depth loss (train)</text>
+          <path class="dgm-line-2" d="M400 280 L382 228" marker-end="url(#ar)" stroke-dasharray="4 3"/>
+          <path class="dgm-line" d="M380 88 L420 140" marker-end="url(#ar)"/>
+          <path class="dgm-line" d="M380 212 L420 160" marker-end="url(#ar)"/>
+          <circle cx="432" cy="150" r="12" fill="none" stroke="#9aa7b4" stroke-width="1.5"/>
+          <text class="dgm-title" x="432" y="155" text-anchor="middle">⊗</text>
+          <path class="dgm-line" d="M444 150 H464" marker-end="url(#ar)"/>
+          <rect class="dgm-box" x="466" y="122" width="96" height="56" rx="8"/>
+          <text class="dgm-title" x="514" y="146" text-anchor="middle">Depth</text>
+          <text class="dgm-title" x="514" y="162" text-anchor="middle">Refinement</text>
+          <path class="dgm-line" d="M562 150 H580" marker-end="url(#ar)"/>
+          <rect class="dgm-accent" x="582" y="122" width="80" height="56" rx="8"/>
+          <text class="dgm-title" x="622" y="146" text-anchor="middle">Voxel</text>
+          <text class="dgm-title" x="622" y="162" text-anchor="middle">Pooling</text>
+          <path class="dgm-line" d="M662 150 H680" marker-end="url(#ar)"/>
+          <rect class="dgm-box" x="682" y="104" width="70" height="92" rx="8"/>
+          <text class="dgm-text-sm" x="717" y="130" text-anchor="middle">BEV enc</text>
+          <text class="dgm-text-sm" x="717" y="146" text-anchor="middle">(+ prev</text>
+          <text class="dgm-text-sm" x="717" y="160" text-anchor="middle">frames)</text>
+          <text class="dgm-text-sm" x="717" y="180" text-anchor="middle">CenterPoint</text>
+          <text class="dgm-text-sm" x="622" y="105" text-anchor="middle">CUDA, 1 thread/pt</text>
+        </svg>
+        <figcaption>The LSS lift-splat skeleton with four upgrades: camera-aware Depth and Context nets, LiDAR depth
+          supervision (training only), depth refinement, and efficient voxel pooling. Multi-frame BEV features are concatenated.</figcaption>
+      </figure>
+
+      <h2>① Explicit depth supervision</h2>
+      <p>During training, the LiDAR points \(\mathbf{p}\) of the same sweep are projected into each camera. The
+        ground truth is <strong>sparse</strong>: only pixels hit by a LiDAR point get a label.</p>
+      \[ \tilde{\mathbf{p}} = K\,(R\,\mathbf{p} + \mathbf{t}), \qquad (u, v, d) = \big(\tilde p_x/\tilde p_z,\ \tilde p_y/\tilde p_z,\ \tilde p_z\big) \]
+      <p>The depth map is then brought down to feature resolution (stride 16) by <strong>min-pooling</strong> each
+        16×16 patch, which keeps the nearest visible surface. Each depth is converted to a <strong>one-hot</strong>
+        bin over D = 112 bins (2 m to 58 m in 0.5 m steps). The loss is binary cross-entropy, applied only to cells that
+        have a LiDAR point:</p>
+      \[ \mathcal{L}_{\text{depth}} = \frac{1}{|\mathcal{M}|}\sum_{(u,v)\in\mathcal{M}}\ \mathrm{BCE}\big(\alpha_{u,v},\ \mathrm{onehot}(D^{gt}_{u,v})\big),\qquad
+         \mathcal{L} = \mathcal{L}_{\text{det}} + \lambda\,\mathcal{L}_{\text{depth}} \]
+      <p>LiDAR is needed <strong>only during training</strong>. Inference is camera-only.</p>
+
+      <div class="demo">
+        <div class="demo-head"><h4>Building the depth target from LiDAR</h4><span class="badge">Interactive</span></div>
+        <canvas id="gtCanvas"></canvas>
+        <div class="controls">
+          <button class="btn on" data-mode="0">1 · Projected LiDAR points</button>
+          <button class="btn" data-mode="1">2 · Min-pool per 16×16 cell</button>
+          <button class="btn" data-mode="2">3 · Mask (cells with a label)</button>
+        </div>
+        <div class="readout" id="gtMsg">Click any feature cell in the image to see its one-hot target over the 112 depth bins.</div>
+        <div class="legend"><span><i style="background:linear-gradient(90deg,#e6e66e,#5ac8aa,#283c82)"></i>near → far</span><span><i style="background:#1b222c;border:1px dashed #9aa7b4"></i>no LiDAR point: excluded from depth loss</span></div>
+      </div>
+
+      <h2>② Camera-aware depth prediction</h2>
+      <p>Depth from appearance depends on the camera. An object of height \(H\) at depth \(Z\) spans
+        \(h = f H / Z\) pixels, so the same pixel size means different depths for cameras with different focal lengths.
+        nuScenes mixes cameras with different intrinsics, and image augmentation (resize, crop) changes the effective
+        \(f\) too. BEVDepth therefore feeds the <strong>camera parameters</strong> into the depth net:</p>
+      <ul>
+        <li>Intrinsics \((f_x, f_y, c_x, c_y)\), extrinsics \((R,\mathbf{t})\) and augmentation matrices are flattened and
+          passed through an <strong>MLP</strong> to a channel-wise vector.</li>
+        <li>That vector re-weights the image features via <strong>Squeeze-and-Excitation</strong>:
+          \(F' = F \odot \sigma\big(\mathrm{MLP}(\xi)\big)\). Separate SE blocks are used for the depth branch and the context branch.</li>
+        <li>The depth branch also uses residual blocks, ASPP and a deformable conv to enlarge the receptive field.</li>
+      </ul>
+
+      <div class="demo">
+        <div class="demo-head"><h4>Why the depth net needs to know f</h4><span class="badge">Interactive</span></div>
+        <canvas id="camCanvas"></canvas>
+        <div class="controls">
+          <label>Object depth Z <input type="range" id="camZ" min="5" max="50" step="0.5" value="20"><output id="camZOut"></output></label>
+          <label>Focal length f (test cam) <input type="range" id="camF" min="626" max="2406" step="10" value="1266"><output id="camFOut"></output></label>
+        </div>
+        <div class="readout">Pixel height of a 1.5 m pedestrian: <b id="camH"></b> px. A camera-agnostic depth net trained at
+          f = 1266 px would infer <b id="camZhat"></b> m, an error of <b id="camErr"></b>.</div>
+      </div>
+
+      <h2>③ Depth refinement module</h2>
+      <p>Even supervised depth can be off by a few bins, and an object can be split across neighbouring rays. After
+        the outer product, the frustum feature \(F^{3d}\in\mathbb{R}^{C\times D\times H\times W}\) is reshaped to
+        \([C\cdot H,\ D,\ W]\), and a few <strong>3×3 convolutions are applied on the depth × width plane</strong>. A
+        feature can then move to a neighbouring depth bin or a neighbouring column, which corrects small depth errors and
+        aggregates features along the ray, before the tensor is reshaped back and splatted.</p>
+      <figure>
+        <svg viewBox="0 0 640 200" role="img" aria-label="Depth refinement: convolution over depth by width plane">
+          <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9aa7b4"/></marker></defs>
+          <text class="dgm-title" x="120" y="22" text-anchor="middle">Frustum features (one image row)</text>
+          <g stroke="#2b3340" fill="#1b222c">
+            <rect x="40" y="35" width="160" height="140"/>
+          </g>
+          <g stroke="#2b3340">
+            <path d="M60 35V175M80 35V175M100 35V175M120 35V175M140 35V175M160 35V175M180 35V175M40 55H200M40 75H200M40 95H200M40 115H200M40 135H200M40 155H200"/>
+          </g>
+          <rect x="100" y="95" width="20" height="20" fill="#f0a36b"/>
+          <rect x="100" y="135" width="20" height="20" fill="#f0a36b" opacity=".5"/>
+          <text class="dgm-text-sm" x="120" y="192" text-anchor="middle">width W →</text>
+          <text class="dgm-text-sm" x="28" y="110" text-anchor="middle" transform="rotate(-90 28 110)">depth D →</text>
+          <path class="dgm-line" d="M215 105 H300" marker-end="url(#ar2)"/>
+          <text class="dgm-text-sm" x="258" y="95" text-anchor="middle">3×3 convs on</text>
+          <text class="dgm-text-sm" x="258" y="125" text-anchor="middle">(D × W) plane</text>
+          <g stroke="#2b3340" fill="#1b222c"><rect x="320" y="35" width="160" height="140"/></g>
+          <g stroke="#2b3340"><path d="M340 35V175M360 35V175M380 35V175M400 35V175M420 35V175M440 35V175M460 35V175M320 55H480M320 75H480M320 95H480M320 115H480M320 135H480M320 155H480"/></g>
+          <rect x="380" y="95" width="20" height="20" fill="#f0a36b"/>
+          <rect x="380" y="115" width="20" height="20" fill="#f0a36b" opacity=".75"/>
+          <rect x="360" y="95" width="20" height="20" fill="#f0a36b" opacity=".3"/>
+          <rect x="400" y="95" width="20" height="20" fill="#f0a36b" opacity=".3"/>
+          <rect class="dgm-line-accent" x="360" y="75" width="60" height="60" fill="none"/>
+          <text class="dgm-text-sm" x="560" y="90" text-anchor="middle">misplaced mass</text>
+          <text class="dgm-text-sm" x="560" y="106" text-anchor="middle">pulled to the right</text>
+          <text class="dgm-text-sm" x="560" y="122" text-anchor="middle">bin, neighbours share</text>
+          <text class="dgm-text-sm" x="560" y="138" text-anchor="middle">context</text>
+        </svg>
+        <figcaption>Reshape [C, D, H, W] → [C·H, D, W] so that ordinary 2D convs mix information along depth and width.</figcaption>
+      </figure>
+
+      <h2>④ Efficient voxel pooling</h2>
+      <div class="vs">
+        <div class="card"><h3>LSS / BEVDet: cumsum trick</h3>
+          <p>Sort all frustum points by BEV cell, run a prefix sum, and take differences at the cell boundaries.
+            The sort is O(P log P), and the prefix sum runs over every point and channel.</p></div>
+        <div class="card"><h3>BEVDepth: CUDA voxel pooling</h3>
+          <p>Launch <strong>one CUDA thread per frustum point</strong>. Each thread computes its BEV cell and
+            <code>atomicAdd</code>s its feature there. There is no sort, it's fully parallel, and it's much faster
+            than cumsum at BEVDepth's resolution.</p></div>
+      </div>
+      <figure>
+        <svg viewBox="0 0 640 170" role="img" aria-label="Voxel pooling with parallel threads and atomic add">
+          <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6ea8fe"/></marker></defs>
+          <text class="dgm-title" x="140" y="20" text-anchor="middle">frustum points (threads)</text>
+          <g fill="#7ee7c7">
+            <circle cx="40" cy="45" r="7"/><circle cx="80" cy="45" r="7"/><circle cx="120" cy="45" r="7"/><circle cx="160" cy="45" r="7"/><circle cx="200" cy="45" r="7"/><circle cx="240" cy="45" r="7"/>
+          </g>
+          <text class="dgm-text-sm" x="40" y="70" text-anchor="middle">t0</text><text class="dgm-text-sm" x="80" y="70" text-anchor="middle">t1</text><text class="dgm-text-sm" x="120" y="70" text-anchor="middle">t2</text><text class="dgm-text-sm" x="160" y="70" text-anchor="middle">t3</text><text class="dgm-text-sm" x="200" y="70" text-anchor="middle">t4</text><text class="dgm-text-sm" x="240" y="70" text-anchor="middle">t5</text>
+          <g stroke="#6ea8fe" stroke-width="1.5" fill="none" marker-end="url(#ar3)">
+            <path d="M40 78 L355 120"/><path d="M80 78 L360 120"/><path d="M120 78 L425 120"/><path d="M160 78 L495 120"/><path d="M200 78 L430 120"/><path d="M240 78 L500 120"/>
+          </g>
+          <g stroke="#2b3340" fill="#1b222c">
+            <rect x="330" y="125" width="60" height="36"/><rect x="400" y="125" width="60" height="36"/><rect x="470" y="125" width="60" height="36"/>
+          </g>
+          <text class="dgm-text-sm" x="360" y="148" text-anchor="middle">cell A</text><text class="dgm-text-sm" x="430" y="148" text-anchor="middle">cell B</text><text class="dgm-text-sm" x="500" y="148" text-anchor="middle">cell C</text>
+          <text class="dgm-text-sm" x="580" y="140" text-anchor="middle">atomicAdd</text>
+        </svg>
+        <figcaption>All points write in parallel. Collisions in the same cell are resolved by atomic adds.</figcaption>
+      </figure>
+
+      <h2>⑤ Multi-frame fusion</h2>
+      <p>The frustum features of a previous frame (e.g. t−1) are transformed into the <strong>current ego frame</strong>
+        using the known ego motion, voxel-pooled into the same BEV grid, and concatenated with the current BEV
+        feature. Static objects line up, and moving objects leave a displacement that helps velocity estimation.</p>
+
+      <div class="code-label">PyTorch · depth target and loss (after the official implementation)</div>
+<pre><code class="language-python">import torch, torch.nn.functional as F
+
+D_BOUND = (2.0, 58.0, 0.5)               # min, max, step  → D = 112
+D = int((D_BOUND[1] - D_BOUND[0]) / D_BOUND[2])
+
+def gt_depth_to_bins(gt, ds=16):
+    """gt: (B*N, H, W) sparse LiDAR depth (0 = no point) → (B*N*h*w, D) one-hot."""
+    BN, H, W = gt.shape
+    gt = gt.view(BN, H // ds, ds, W // ds, ds).permute(0, 1, 3, 2, 4).reshape(BN, H // ds, W // ds, ds * ds)
+    gt = torch.where(gt == 0, torch.full_like(gt, 1e5), gt).min(-1).values   # min-pool: nearest surface
+    idx = (gt - (D_BOUND[0] - D_BOUND[2])) / D_BOUND[2]                       # bin index (1-based)
+    idx = torch.where((idx < D + 1) & (idx >= 0), idx, torch.zeros_like(idx))
+    return F.one_hot(idx.long(), D + 1)[..., 1:].view(-1, D).float()        # drop the "empty" class 0
+
+def depth_loss(pred, gt, weight=3.0):
+    """pred: (B*N, D, h, w) softmax depth.  Only cells with a LiDAR label contribute."""
+    tgt = gt_depth_to_bins(gt)
+    pred = pred.permute(0, 2, 3, 1).reshape(-1, D)
+    fg = tgt.max(1).values > 0
+    return weight * F.binary_cross_entropy(pred[fg], tgt[fg], reduction="sum") / max(1, fg.sum())
+</code></pre>
+
+      <h2>Results and takeaways</h2>
+      <ul>
+        <li>Every component helps in the ablations on nuScenes val. Depth supervision gives the largest single gain in mAP,
+          and the camera-aware module and depth refinement add further gains on top.</li>
+        <li>With a stronger backbone and multi-frame input, BEVDepth reported <strong>60.9% NDS on the nuScenes test
+          set</strong>, the camera-only state of the art at the time.</li>
+        <li>The measured depth quality (AbsRel, RMSE versus LiDAR) improves sharply over BEVDet's implicit depth.</li>
+        <li>Follow-ups: <strong>BEVStereo</strong> adds temporal multi-view stereo to the depth net, <strong>SOLOFusion</strong>
+          fuses long histories, and <strong>BEVFusion</strong> combines the lifted camera BEV with LiDAR BEV.</li>
+      </ul>
+      <div class="callout tip">
+        <span class="tag">One-line summary</span>
+        LSS: <em>predict where along the ray each pixel lives, and splat it</em>. BEVDepth: <em>actually teach the network
+        where along the ray, using LiDAR during training and the camera's own intrinsics as input</em>.
+      </div>
+
+      <h2 id="qa">Self-test Q&amp;A</h2>
+      <details class="qa"><summary>Why does LSS predict a categorical distribution instead of regressing one depth?</summary>
+        <p>A distribution lets the model hedge when depth is ambiguous by spreading the feature along the ray instead of committing to
+          one wrong point. It's also differentiable end to end, so the downstream BEV loss can shape it. A one-hot
+          distribution recovers pseudo-LiDAR as a special case.</p></details>
+      <details class="qa"><summary>What is the shape of the lifted tensor, and why is memory a concern?</summary>
+        <p>N cameras × D × H × W points, each with a C-dim feature. For LSS that's 6 × 41 × 8 × 22 × 64. BEVDepth uses
+          6 × 112 × 16 × 44 × 80, about 38M floats per sample before pooling, which is why efficient pooling matters.</p></details>
+      <details class="qa"><summary>Explain the cumsum trick and why BEVDepth replaced it.</summary>
+        <p>Sort points by BEV cell, take the prefix sum, and difference it at cell boundaries to get per-cell sums without a scatter.
+          It needs a sort and a sequential-style prefix scan. BEVDepth assigns one CUDA thread per point with atomicAdd into
+          the BEV grid, which is fully parallel and much faster.</p></details>
+      <details class="qa"><summary>Why min-pool the LiDAR depth when downsampling to feature resolution?</summary>
+        <p>A 16×16 patch can contain points from several surfaces. The nearest one is what the camera actually sees in front, since
+          the farther ones are occluded, so the minimum gives the most plausible visible depth for that feature cell.</p></details>
+      <details class="qa"><summary>Why feed camera intrinsics into the depth network?</summary>
+        <p>Apparent size scales as fH/Z, so the same image appearance maps to different depths for different focal lengths and for
+          resize augmentations. Conditioning on K (via an MLP and SE re-weighting) removes that ambiguity.</p></details>
+      <details class="qa"><summary>Does BEVDepth need LiDAR at test time?</summary>
+        <p>No. LiDAR only provides the depth targets during training. Inference is camera-only.</p></details>
+      <details class="qa"><summary>Push (LSS/BEVDepth) vs pull (BEVFormer): pros and cons?</summary>
+        <p>Push makes the geometry explicit and is easy to supervise with depth. Its quality depends on depth, and the frustum
+          is memory-heavy. Pull needs no depth and attends adaptively, but its geometry is implicit, it can be slower
+          to converge, and it gives no direct depth signal to train with.</p></details>
+
+      <div class="page-nav">
+        <a href="lss.html"><span>← Previous</span> 5 · Lift-Splat-Shoot</a>
+        <a class="next" href="resources.html"><span>Next →</span> Resources &amp; Glossary</a>
+      </div>
+    </article>
+  </main>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <script src="assets/site.js"></script>
+  <script src="assets/bevdepth.js"></script>
+</body>
+</html>

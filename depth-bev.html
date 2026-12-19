@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lift to BEV · LSS & BEVDepth · Attention Atlas</title>
+  <meta name="description" content="A graphical, interactive explanation of Lift-Splat-Shoot (LSS) and BEVDepth for camera-only bird's-eye-view perception." />
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
+</head>
+<body>
+  <button class="menu-toggle" aria-label="Menu">☰</button>
+  <aside id="sidebar"></aside>
+  <main>
+    <article>
+      <div class="hero">
+        <div class="eyebrow">A visual guide to depth-based BEV</div>
+        <h1>Lift to BEV: <span class="gradient">LSS &amp; BEVDepth</span></h1>
+        <p class="lead">
+          How do you turn six flat camera images into a top-down map of the world around a car?
+          <strong>Lift-Splat-Shoot</strong> answered: <em>guess a depth distribution for every pixel and
+          push the features out into 3D</em>. <strong>BEVDepth</strong> then showed that those guesses
+          were mostly wrong, and fixed them with LiDAR supervision and camera-aware depth.
+        </p>
+        <div class="pills" style="justify-content:center">
+          <span class="pill">Multi-camera</span>
+          <span class="pill">Categorical depth</span>
+          <span class="pill">Frustum point cloud</span>
+          <span class="pill">Pillar / voxel pooling</span>
+          <span class="pill">Depth supervision</span>
+          <span class="pill">nuScenes</span>
+        </div>
+      </div>
+
+      <h2>The one-picture summary</h2>
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="Depth-based BEV pipeline: image to frustum to BEV">
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#9aa7b4"/></marker>
+          </defs>
+          <!-- image -->
+          <rect class="dgm-box" x="20" y="70" width="130" height="90" rx="8"/>
+          <text class="dgm-title" x="85" y="60" text-anchor="middle">Camera image</text>
+          <g fill="#6ea8fe" opacity=".55">
+            <rect x="34" y="84" width="20" height="16"/><rect x="58" y="84" width="20" height="16"/><rect x="82" y="84" width="20" height="16"/><rect x="106" y="84" width="20" height="16"/>
+            <rect x="34" y="104" width="20" height="16"/><rect x="58" y="104" width="20" height="16" fill="#f0a36b" opacity="1"/><rect x="82" y="104" width="20" height="16"/><rect x="106" y="104" width="20" height="16"/>
+            <rect x="34" y="124" width="20" height="16"/><rect x="58" y="124" width="20" height="16"/><rect x="82" y="124" width="20" height="16"/><rect x="106" y="124" width="20" height="16"/>
+          </g>
+          <text class="dgm-text-sm" x="85" y="178" text-anchor="middle">H×W feature pixels</text>
+
+          <!-- lift -->
+          <path class="dgm-line" d="M155 115 L215 115" marker-end="url(#ar)"/>
+          <text class="dgm-title" x="185" y="103" text-anchor="middle" fill="#7ee7c7">Lift</text>
+
+          <!-- frustum -->
+          <text class="dgm-title" x="335" y="40" text-anchor="middle">Frustum of features</text>
+          <path d="M225 115 L445 55 L445 175 Z" fill="rgba(126,231,199,.07)" stroke="#7ee7c7" stroke-width="1.2"/>
+          <g>
+            <circle cx="255" cy="115" r="2" fill="#7ee7c7" opacity=".25"/>
+            <circle cx="285" cy="115" r="3" fill="#7ee7c7" opacity=".35"/>
+            <circle cx="315" cy="115" r="5" fill="#7ee7c7" opacity=".6"/>
+            <circle cx="345" cy="115" r="9" fill="#f0a36b" opacity=".95"/>
+            <circle cx="375" cy="115" r="5" fill="#7ee7c7" opacity=".6"/>
+            <circle cx="405" cy="115" r="3" fill="#7ee7c7" opacity=".35"/>
+            <circle cx="435" cy="115" r="2" fill="#7ee7c7" opacity=".25"/>
+          </g>
+          <text class="dgm-text-sm" x="335" y="200" text-anchor="middle">each pixel → D depth bins,</text>
+          <text class="dgm-text-sm" x="335" y="214" text-anchor="middle">feature × P(depth)</text>
+
+          <!-- splat -->
+          <path class="dgm-line" d="M455 115 L515 115" marker-end="url(#ar)"/>
+          <text class="dgm-title" x="485" y="103" text-anchor="middle" fill="#6ea8fe">Splat</text>
+
+          <!-- BEV grid -->
+          <text class="dgm-title" x="610" y="40" text-anchor="middle">BEV feature map</text>
+          <g stroke="#2b3340" fill="none">
+            <rect x="530" y="55" width="160" height="120" fill="#1b222c"/>
+            <path d="M550 55V175M570 55V175M590 55V175M610 55V175M630 55V175M650 55V175M670 55V175M530 75H690M530 95H690M530 115H690M530 135H690M530 155H690"/>
+          </g>
+          <rect x="630" y="95" width="20" height="20" fill="#f0a36b" opacity=".9"/>
+          <rect x="610" y="95" width="20" height="20" fill="#f0a36b" opacity=".35"/>
+          <rect x="650" y="95" width="20" height="20" fill="#f0a36b" opacity=".35"/>
+          <path d="M600 165 l10 -14 l10 14 z" fill="#6ea8fe"/>
+          <text class="dgm-text-sm" x="610" y="200" text-anchor="middle">sum-pool into X×Y pillars</text>
+
+          <!-- heads -->
+          <path class="dgm-line" d="M610 215 L610 245" marker-end="url(#ar)"/>
+          <rect class="dgm-accent3" x="480" y="250" width="120" height="38" rx="8"/>
+          <text class="dgm-text-sm" x="540" y="273" text-anchor="middle">LSS: seg + Shoot</text>
+          <rect class="dgm-accent" x="620" y="250" width="120" height="38" rx="8"/>
+          <text class="dgm-text-sm" x="680" y="273" text-anchor="middle">BEVDepth: 3D det</text>
+
+          <!-- BEVDepth fix -->
+          <rect class="dgm-accent2" x="225" y="245" width="220" height="46" rx="8" stroke-dasharray="5 3"/>
+          <text class="dgm-text-sm" x="335" y="264" text-anchor="middle">BEVDepth: supervise P(depth)</text>
+          <text class="dgm-text-sm" x="335" y="280" text-anchor="middle">with projected LiDAR + camera-aware</text>
+          <path class="dgm-line-2" d="M335 245 L335 222" marker-end="url(#ar)" stroke-dasharray="4 3"/>
+        </svg>
+        <figcaption>Both papers share the same skeleton: Lift each pixel into a frustum of depth-weighted features, then
+          Splat the frustum onto a BEV grid. BEVDepth keeps the skeleton and makes the depth reliable.</figcaption>
+      </figure>
+
+      <h2>Read in order</h2>
+      <a class="path-card" href="lss.html">
+        <span class="num">1</span>
+        <div>
+          <h3>Lift-Splat-Shoot (Philion &amp; Fidler, ECCV 2020)</h3>
+          <p>Categorical depth per pixel, the outer-product "lift", frustum-to-pillar "splat" with the cumsum
+            trick, and "shoot" planning over template trajectories. Includes interactive depth and splat demos.</p>
+        </div>
+      </a>
+      <a class="path-card" href="bevdepth.html">
+        <span class="num">2</span>
+        <div>
+          <h3>BEVDepth (Li et al., AAAI 2023)</h3>
+          <p>Why implicitly learned depth fails, explicit LiDAR depth supervision, the camera-aware DepthNet,
+            the depth refinement module, efficient voxel pooling, and multi-frame fusion.</p>
+        </div>
+      </a>
+
+      <h2 id="compare">LSS vs BEVDepth vs BEVFormer</h2>
+      <p>Depth-based methods <strong>push</strong> image features out into 3D. Query-based methods like BEVFormer
+        <strong>pull</strong> features into BEV cells with attention. The table puts the three side by side.</p>
+      <table>
+        <tr><th></th><th>LSS</th><th>BEVDepth</th><th>BEVFormer</th></tr>
+        <tr><td>Image → BEV</td><td>Push: depth distribution × features</td><td>Push: same, with supervised depth</td><td>Pull: BEV queries + deformable cross-attn</td></tr>
+        <tr><td>Depth signal</td><td>Implicit (only from task loss)</td><td>Explicit LiDAR depth (training only)</td><td>None (geometry learned in attention)</td></tr>
+        <tr><td>Camera params used</td><td>To place frustum points</td><td>To place points <em>and</em> as input to DepthNet</td><td>To project reference points</td></tr>
+        <tr><td>BEV pooling</td><td>Sort + cumsum trick</td><td>CUDA voxel pooling (one thread per point)</td><td>n/a (attention)</td></tr>
+        <tr><td>Temporal</td><td>Single frame</td><td>Multi-frame frustum alignment</td><td>Temporal self-attention on BEV history</td></tr>
+        <tr><td>Main task</td><td>BEV segmentation + planning</td><td>3D object detection (CenterPoint head)</td><td>3D detection + map segmentation</td></tr>
+      </table>
+
+      <div class="callout tip">
+        <span class="tag">Key intuition</span>
+        A pixel only tells you a <em>ray</em>, not a point. LSS hedges by spreading the pixel's feature along the
+        whole ray, weighted by a predicted depth distribution. If the distribution is flat, the feature gets smeared
+        along the ray. BEVDepth sharpens that distribution, which is why its BEV features are crisper and its boxes
+        better localized.
+      </div>
+
+      <h2>Lineage</h2>
+      <figure>
+        <svg viewBox="0 0 760 120" role="img" aria-label="Timeline of depth-based BEV methods">
+          <path class="dgm-line" d="M30 60 H730"/>
+          <g>
+            <circle cx="80" cy="60" r="7" fill="#7ee7c7"/><text class="dgm-title" x="80" y="40" text-anchor="middle">LSS</text><text class="dgm-text-sm" x="80" y="90" text-anchor="middle">2020</text>
+            <circle cx="230" cy="60" r="6" fill="#9aa7b4"/><text class="dgm-title" x="230" y="40" text-anchor="middle">BEVDet</text><text class="dgm-text-sm" x="230" y="90" text-anchor="middle">2021 · LSS + det head</text>
+            <circle cx="390" cy="60" r="7" fill="#6ea8fe"/><text class="dgm-title" x="390" y="40" text-anchor="middle">BEVDepth</text><text class="dgm-text-sm" x="390" y="90" text-anchor="middle">2022 · supervised depth</text>
+            <circle cx="550" cy="60" r="6" fill="#9aa7b4"/><text class="dgm-title" x="550" y="40" text-anchor="middle">BEVStereo / SOLOFusion</text><text class="dgm-text-sm" x="550" y="90" text-anchor="middle">2022 · temporal stereo depth</text>
+            <circle cx="690" cy="60" r="6" fill="#9aa7b4"/><text class="dgm-title" x="690" y="40" text-anchor="middle">BEVFusion</text><text class="dgm-text-sm" x="690" y="90" text-anchor="middle">2022 · + LiDAR branch</text>
+          </g>
+        </svg>
+        <figcaption>LSS's lift-splat view transform became the backbone of a whole family of camera-only BEV detectors.</figcaption>
+      </figure>
+
+      <div class="page-nav">
+        <a href="streampetr.html"><span>← Previous</span> 4 · StreamPETR</a>
+        <a class="next" href="lss.html"><span>Next →</span> 5 · Lift-Splat-Shoot</a>
+      </div>
+    </article>
+  </main>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

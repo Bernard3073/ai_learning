@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>5 · Lift-Splat-Shoot · Attention Atlas</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+</head>
+<body>
+  <button class="menu-toggle" aria-label="Menu">☰</button>
+  <aside id="sidebar"></aside>
+  <main>
+    <article>
+      <div class="eyebrow">Chapter 5 · Depth-based view transform</div>
+      <h1>Lift, Splat, Shoot</h1>
+      <p class="lead">
+        <em>"Lift, Splat, Shoot: Encoding Images from Arbitrary Camera Rigs by Implicitly Unprojecting to 3D"</em>
+        (Philion &amp; Fidler, NVIDIA, ECCV 2020). LSS builds one bird's-eye-view (BEV) feature map from any number
+        of cameras by predicting a <strong>depth distribution</strong> for every pixel, lifting features into a 3D
+        frustum, and splatting them onto a BEV grid.
+      </p>
+      <div class="pills">
+        <span class="pill">Categorical depth</span>
+        <span class="pill">Outer product</span>
+        <span class="pill">Pillar sum-pooling</span>
+        <span class="pill">Cumsum trick</span>
+        <span class="pill">End-to-end planning</span>
+      </div>
+
+      <h2>The problem</h2>
+      <p>Each camera gives a 2D perspective image. Planning and detection want a single top-down map in the
+        <strong>ego-car frame</strong>. Getting from one to the other needs depth, which a single image does not
+        contain. The simple alternatives each break somewhere:</p>
+      <div class="grid">
+        <div class="card"><h3>IPM (homography)</h3><p>Assume everything lies on a flat ground plane. Cars, poles
+          and hills get stretched into long streaks.</p></div>
+        <div class="card"><h3>Pseudo-LiDAR</h3><p>Regress one depth per pixel, then run a LiDAR detector. A single
+          wrong depth puts the feature in the wrong place, and the pipeline isn't end-to-end.</p></div>
+        <div class="card"><h3>LSS</h3><p>Predict a <em>distribution</em> over depth and put the feature at every depth,
+          weighted by probability. It's differentiable end to end and stays robust when depth is ambiguous.</p></div>
+      </div>
+
+      <h2>Pipeline at a glance</h2>
+      <figure>
+        <svg viewBox="0 0 760 250" role="img" aria-label="LSS pipeline">
+          <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9aa7b4"/></marker></defs>
+          <rect class="dgm-box" x="10" y="90" width="100" height="70" rx="8"/>
+          <text class="dgm-title" x="60" y="118" text-anchor="middle">N cameras</text>
+          <text class="dgm-text-sm" x="60" y="136" text-anchor="middle">+ K, R, t</text>
+          <path class="dgm-line" d="M110 125 H135" marker-end="url(#ar)"/>
+          <rect class="dgm-accent" x="138" y="90" width="110" height="70" rx="8"/>
+          <text class="dgm-title" x="193" y="118" text-anchor="middle">EfficientNet</text>
+          <text class="dgm-text-sm" x="193" y="136" text-anchor="middle">per-camera, /16</text>
+          <path class="dgm-line" d="M248 125 H273" marker-end="url(#ar)"/>
+          <rect class="dgm-accent2" x="276" y="40" width="130" height="170" rx="10"/>
+          <text class="dgm-title" x="341" y="62" text-anchor="middle">LIFT</text>
+          <rect class="dgm-box" x="290" y="76" width="102" height="36" rx="6"/>
+          <text class="dgm-text-sm" x="341" y="98" text-anchor="middle">depth logits (D)</text>
+          <rect class="dgm-box" x="290" y="120" width="102" height="36" rx="6"/>
+          <text class="dgm-text-sm" x="341" y="142" text-anchor="middle">context c (C)</text>
+          <text class="dgm-text-sm" x="341" y="178" text-anchor="middle">softmax(α) ⊗ c</text>
+          <text class="dgm-text-sm" x="341" y="194" text-anchor="middle">→ N×D×H×W×C</text>
+          <path class="dgm-line" d="M406 125 H431" marker-end="url(#ar)"/>
+          <rect class="dgm-accent" x="434" y="60" width="130" height="130" rx="10"/>
+          <text class="dgm-title" x="499" y="84" text-anchor="middle">SPLAT</text>
+          <text class="dgm-text-sm" x="499" y="108" text-anchor="middle">frustum → ego xyz</text>
+          <text class="dgm-text-sm" x="499" y="126" text-anchor="middle">assign to pillars</text>
+          <text class="dgm-text-sm" x="499" y="144" text-anchor="middle">sum-pool (cumsum)</text>
+          <text class="dgm-text-sm" x="499" y="168" text-anchor="middle">→ C×200×200 BEV</text>
+          <path class="dgm-line" d="M564 125 H589" marker-end="url(#ar)"/>
+          <rect class="dgm-box" x="592" y="90" width="70" height="70" rx="8"/>
+          <text class="dgm-text-sm" x="627" y="120" text-anchor="middle">BEV</text>
+          <text class="dgm-text-sm" x="627" y="136" text-anchor="middle">ResNet</text>
+          <path class="dgm-line" d="M662 110 L690 80" marker-end="url(#ar)"/>
+          <path class="dgm-line" d="M662 140 L690 170" marker-end="url(#ar)"/>
+          <rect class="dgm-accent3" x="692" y="55" width="62" height="40" rx="8"/>
+          <text class="dgm-text-sm" x="723" y="79" text-anchor="middle">seg</text>
+          <rect class="dgm-accent3" x="692" y="155" width="62" height="40" rx="8"/>
+          <text class="dgm-text-sm" x="723" y="179" text-anchor="middle">SHOOT</text>
+        </svg>
+        <figcaption>Everything is differentiable, so the depth head is trained only by the downstream BEV loss.</figcaption>
+      </figure>
+
+      <h2>Step 1 · Lift: a depth distribution for every pixel</h2>
+      <p>The image is downsampled 16× (128×352 input → 8×22 features). For each feature pixel the network outputs
+        two things: a <strong>context vector</strong> \(\mathbf{c}\in\mathbb{R}^{C}\) (C = 64) and logits over
+        <strong>D discrete depth bins</strong> (4 m to 45 m in 1 m steps, so D = 41). The softmax gives
+        \(\alpha\in\Delta^{D-1}\), and the feature placed at depth bin \(d\) is the outer product:</p>
+      \[ \mathbf{c}_d = \alpha_d\,\mathbf{c}, \qquad d = 1,\dots,D \]
+      <p>Each camera therefore becomes a <strong>frustum point cloud</strong> of D×H×W points, each carrying a C-dim
+        feature. When the network is confident, \(\alpha\) is close to one-hot and this reduces to pseudo-LiDAR.
+        When it's unsure, it spreads the feature along the ray.</p>
+
+      <div class="demo" id="lift-demo">
+        <div class="demo-head"><h4>Lift explorer: one pixel, one ray</h4><span class="badge">Interactive</span></div>
+        <canvas id="liftCanvas"></canvas>
+        <div class="controls">
+          <label>Predicted depth μ <input type="range" id="liftMu" min="4" max="45" step="0.5" value="18"><output id="liftMuOut"></output></label>
+          <label>Uncertainty σ <input type="range" id="liftSig" min="0.4" max="14" step="0.1" value="3"><output id="liftSigOut"></output></label>
+          <label class="chk"><input type="checkbox" id="liftBimodal"> Ambiguous (two peaks)</label>
+        </div>
+        <div class="readout">Entropy: <b id="liftEnt"></b> nats (max ln 41 = 3.71) · peak α = <b id="liftPeak"></b></div>
+        <div class="legend"><span><i style="background:#7ee7c7"></i>α<sub>d</sub> depth probability</span><span><i style="background:linear-gradient(90deg,#283c82,#5ac8aa,#e6e66e)"></i>outer product α<sub>d</sub>·c<sub>k</sub> (rows = depth, cols = 8 of the C channels)</span></div>
+      </div>
+
+      <h2>Step 2 · Splat: frustum → BEV pillars</h2>
+      <p>Every frustum point \((u, v, d)\) is mapped into the ego frame with the camera intrinsics \(K\) and
+        extrinsics \((R, \mathbf{t})\):</p>
+      \[ \mathbf{p}_{\text{ego}} = R\,K^{-1}\begin{bmatrix} u\,d \\ v\,d \\ d \end{bmatrix} + \mathbf{t} \]
+      <p>The BEV plane is a 200×200 grid at 0.5 m (±50 m). Each point drops into the <strong>pillar</strong>
+        (a cell with unbounded height) under it, and all features in a pillar are <strong>summed</strong>. Because
+        every camera writes into the same ego-frame grid, the model works for any rig and naturally fuses
+        overlapping views. The result is a C×200×200 tensor, which a ResNet-style BEV encoder then processes.</p>
+
+      <div class="demo" id="splat-demo">
+        <div class="demo-head"><h4>Splat simulator: 6 cameras → one BEV map</h4><span class="badge">Interactive</span></div>
+        <canvas id="splatCanvas"></canvas>
+        <div class="controls">
+          <label>Depth uncertainty σ <input type="range" id="splatSig" min="0.3" max="10" step="0.1" value="4"><output id="splatSigOut"></output></label>
+          <label class="chk"><input type="checkbox" id="splatRays"> show rays</label>
+          <label class="chk"><input type="checkbox" id="splatGT" checked> show true objects</label>
+        </div>
+        <div class="controls" id="camToggles"></div>
+        <div class="readout">Each camera casts one ray per feature column. A ray that hits an object puts its feature
+          along the ray according to α ~ N(true depth, σ). Rays that see only background spread weakly over all depths.
+          Raise σ to see the <b>smearing along rays</b> that BEVDepth later fixes.</div>
+      </div>
+
+      <h3>The cumsum trick (efficient sum-pooling)</h3>
+      <p>Sum-pooling hundreds of thousands of points per sample into 40k pillars is slow with a naive scatter. LSS
+        sorts points by pillar id and takes a cumulative sum over the sorted list. Each pillar's sum is then the
+        difference of the cumsum at its last point and the last point of the previous pillar. The backward pass
+        is analytic as well, which the authors call <em>QuickCumsum</em>.</p>
+      <div class="demo" id="cumsum-demo">
+        <div class="demo-head"><h4>Step through the cumsum trick</h4><span class="badge">Interactive</span></div>
+        <div id="cumsumTbl"></div>
+        <div class="controls">
+          <button class="btn" id="csPrev">← Back</button>
+          <button class="btn" id="csNext">Next step →</button>
+          <span class="readout" id="csMsg"></span>
+        </div>
+      </div>
+
+      <div class="code-label">PyTorch · lift + cumsum splat (minimal)</div>
+<pre><code class="language-python">import torch
+
+def lift(feat, D=41, C=64):
+    """feat: (B*N, D+C, H, W) output of the 1x1 conv on image features."""
+    depth = feat[:, :D].softmax(dim=1)              # (B*N, D, H, W)   alpha
+    ctx   = feat[:, D:D + C]                        # (B*N, C, H, W)   c
+    return depth.unsqueeze(1) * ctx.unsqueeze(2)    # (B*N, C, D, H, W) outer product
+
+def cumsum_pool(x, ranks):
+    """x: (P, C) point features, ranks: (P,) pillar id of each point, sorted ascending."""
+    x = x.cumsum(0)
+    keep = torch.ones_like(ranks, dtype=torch.bool)
+    keep[:-1] = ranks[1:] != ranks[:-1]             # last point of every pillar
+    x, ranks = x[keep], ranks[keep]
+    x = torch.cat([x[:1], x[1:] - x[:-1]])          # difference of cumsums = per-pillar sum
+    return x, ranks                                  # scatter into BEV grid by ranks
+</code></pre>
+
+      <h2>Step 3 · Shoot: planning as classification over trajectories</h2>
+      <p>For motion planning, LSS predicts a <strong>cost map</strong> in BEV and scores a fixed set of K template
+        trajectories (clustered from expert driving). The cost of a trajectory is the sum of the cost map at the
+        points it visits, and a softmax over the K negative costs turns planning into classification. Training
+        uses a cross-entropy loss against the template closest to the expert's actual path. The planner can be
+        trained end to end without any hand-designed cost function.</p>
+      \[ p(\tau_i \mid o) = \frac{\exp\!\big(-\sum_{x\in\tau_i} c_o(x)\big)}{\sum_{j=1}^{K}\exp\!\big(-\sum_{x\in\tau_j} c_o(x)\big)} \]
+      <figure>
+        <svg viewBox="0 0 520 220" role="img" aria-label="Shoot: template trajectories over a cost map">
+          <rect x="20" y="10" width="480" height="200" rx="10" fill="#11161d" stroke="#2b3340"/>
+          <rect x="300" y="60" width="60" height="34" rx="5" fill="rgba(240,163,107,.35)" stroke="#f0a36b"/>
+          <text class="dgm-text-sm" x="330" y="82" text-anchor="middle">high cost</text>
+          <rect x="20" y="10" width="480" height="30" fill="rgba(240,163,107,.15)"/>
+          <rect x="20" y="180" width="480" height="30" fill="rgba(240,163,107,.15)"/>
+          <path d="M60 125 C200 125, 300 125, 460 125" class="dgm-line-2" stroke-width="3"/>
+          <path d="M60 125 C200 120, 300 90, 460 75" class="dgm-line" stroke-dasharray="4 3"/>
+          <path d="M60 125 C200 130, 300 150, 460 165" class="dgm-line" stroke-dasharray="4 3"/>
+          <path d="M60 125 C150 115, 250 60, 340 40" class="dgm-line" stroke-dasharray="4 3"/>
+          <path d="M60 125 C200 125, 330 120, 400 125" class="dgm-line" stroke-dasharray="4 3"/>
+          <path d="M45 115 l18 10 l-18 10 z" fill="#6ea8fe"/>
+          <text class="dgm-text-sm" x="465" y="120" fill="#7ee7c7">best τ</text>
+        </svg>
+        <figcaption>"Shooting" K template trajectories into the learned BEV cost map and picking the cheapest one.</figcaption>
+      </figure>
+
+      <h2>Training setup and results</h2>
+      <table>
+        <tr><th>Item</th><th>Setting</th></tr>
+        <tr><td>Datasets</td><td>nuScenes, Lyft Level 5</td></tr>
+        <tr><td>Backbone</td><td>EfficientNet-B0 (ImageNet-pretrained)</td></tr>
+        <tr><td>Input / feature</td><td>128×352 → 8×22 (stride 16), C = 64</td></tr>
+        <tr><td>Depth bins</td><td>4–45 m, 1 m spacing (D = 41)</td></tr>
+        <tr><td>BEV grid</td><td>200×200, 0.5 m cells, ±50 m</td></tr>
+        <tr><td>Tasks</td><td>BEV segmentation (vehicle, drivable area, lane) + planning</td></tr>
+        <tr><td>Loss</td><td>Binary cross-entropy on BEV masks; <em>no depth loss</em></td></tr>
+      </table>
+      <p>LSS beat IPM and per-camera baselines on BEV segmentation. Because it never assumes a fixed rig, it also
+        degrades gracefully when cameras are dropped at test time, and it generalizes to camera rigs that weren't
+        seen during training.</p>
+
+      <h2>Limitations (which motivate BEVDepth)</h2>
+      <div class="callout warn">
+        <span class="tag">Depth is never told what's right</span>
+        The depth head is supervised only through the BEV loss, so \(\alpha\) tends to be flat or wrong. A flat
+        \(\alpha\) smears features along the ray, which you can see in the splat simulator with high σ. That's fine
+        for coarse segmentation, but 3D detection needs accurate box centers. BEVDet (2021) added a detection head on
+        top of LSS, and BEVDepth (2022) then showed the learned depth was the bottleneck.
+      </div>
+      <ul>
+        <li><strong>Memory</strong>: a D×H×W×C frustum per camera is large, which limits resolution and D.</li>
+        <li><strong>Camera-agnostic depth head</strong>: the same pixel size means different depths for different focal lengths, but the depth net never sees K.</li>
+        <li><strong>Single frame</strong>: no temporal cues for depth or velocity.</li>
+      </ul>
+
+      <div class="page-nav">
+        <a href="depth-bev.html"><span>← Previous</span> Depth-based BEV overview</a>
+        <a class="next" href="bevdepth.html"><span>Next →</span> 6 · BEVDepth</a>
+      </div>
+    </article>
+  </main>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <script src="assets/site.js"></script>
+  <script src="assets/lss.js"></script>
+</body>
+</html>
