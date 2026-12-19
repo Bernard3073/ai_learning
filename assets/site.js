@@ -12,6 +12,20 @@ const NAV = [
     ],
   },
   {
+    group: ["ML Fundamentals", "機器學習基礎"],
+    links: [
+      { href: "fundamentals.html", label: ["Roadmap", "路線圖"] },
+      { href: "f1-training.html", label: ["F1 · Training basics", "F1 · 訓練基礎"] },
+      { href: "f2-activations.html", label: ["F2 · Activation functions", "F2 · 激活函數"] },
+      { href: "f3-learning-rate.html", label: ["F3 · Learning rate & schedules", "F3 · 學習率與排程"] },
+      { href: "f4-adamw.html", label: ["F4 · Adam vs AdamW", "F4 · Adam vs AdamW"] },
+      { href: "f5-normalization.html", label: ["F5 · Normalization & init", "F5 · 正規化與初始化"] },
+      { href: "f6-overfitting.html", label: ["F6 · Overfitting", "F6 · 過擬合與泛化"] },
+      { href: "f7-regularization.html", label: ["F7 · Regularization", "F7 · 正則化"] },
+      { href: "f8-metrics.html", label: ["F8 · Evaluation metrics", "F8 · 評估指標"] },
+    ],
+  },
+  {
     group: ["Foundations", "基礎"],
     links: [
       { href: "transformer.html", label: ["1 · Transformer Architecture", "1 · Transformer 架構"] },
