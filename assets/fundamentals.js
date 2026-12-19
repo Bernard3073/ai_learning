@@ -689,3 +689,172 @@ function lstsq(A, y, ridge = 1e-9) {
   }
   onLang(draw); draw();
 })();
+
+/* ------------------------------------------------------------------
+   F9 · LR range test (simulated sweep, log-x)
+------------------------------------------------------------------ */
+(function lrfDemo() {
+  const cv = $("lrfCanvas"); if (!cv) return;
+  const W = 720, H = 320, ctx = setupCanvas(cv, W, H), N = 300;
+  let seed = 7;
+  const beta = bindRange("lrfBeta", (v) => v.toFixed(2), draw);
+  const noise = bindRange("lrfNoise", (v) => v.toFixed(2), draw);
+  $("lrfNew").addEventListener("click", () => { seed++; draw(); });
+  // expected loss as a function of u = log10(lr)
+  const base = (u) => 0.55 + 1.75 * (1 - sigm(2.2 * (u + 4.3))) + Math.exp(2.6 * (u + 1.2));
+  const fmtLr = (u) => { const e = Math.floor(u), m = Math.pow(10, u - e); return `${m.toFixed(1)}e${e}`; };
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const r = mulberry32(seed), b = +beta.value, nz = +noise.value;
+    const X = scaler(-7, 1, 64, W - 24), Y = scaler(0, 3, H - 34, 18);
+    axes(ctx, X, Y, -7, 1, 0, 3, [-7, -6, -5, -4, -3, -2, -1, 0, 1], [0, 1, 2, 3], (v) => `1e${v}`);
+    const raw = [], sm = []; let avg = 0, best = Infinity, stopAt = N;
+    for (let i = 0; i < N; i++) {
+      const u = -7 + (8 * i) / (N - 1);
+      const l = base(u) * (1 + nz * gauss(r));
+      raw.push([u, l]);
+      avg = b * avg + (1 - b) * l; const s = avg / (1 - Math.pow(b, i + 1));
+      sm.push([u, s]); best = Math.min(best, s);
+      if (s > 4 * best && i > 20) { stopAt = i + 1; break; }
+    }
+    const clipY = (v) => Y(Math.min(v, 3));
+    ctx.strokeStyle = "rgba(154,167,180,.55)"; ctx.lineWidth = 1; ctx.beginPath();
+    raw.forEach(([u, l], i) => (i ? ctx.lineTo(X(u), clipY(l)) : ctx.moveTo(X(u), clipY(l)))); ctx.stroke();
+    ctx.strokeStyle = COL.blue; ctx.lineWidth = 2.5; ctx.beginPath();
+    sm.forEach(([u, s], i) => (i ? ctx.lineTo(X(u), clipY(s)) : ctx.moveTo(X(u), clipY(s)))); ctx.stroke();
+    // minimum of the smoothed curve, and the suggestion one decade below it
+    let im = 0; sm.forEach(([, s], i) => { if (s < sm[im][1]) im = i; });
+    const uMin = sm[im][0], uSug = uMin - 1;
+    const sAt = (u) => { let k = 0; sm.forEach(([uu], i) => { if (Math.abs(uu - u) < Math.abs(sm[k][0] - u)) k = i; }); return sm[k][1]; };
+    ctx.setLineDash([5, 4]); ctx.strokeStyle = COL.green; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(X(uSug), Y(0)); ctx.lineTo(X(uSug), Y(3)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = COL.red; ctx.beginPath(); ctx.arc(X(uMin), Y(sm[im][1]), 5, 0, 7); ctx.fill();
+    ctx.fillStyle = COL.green; ctx.beginPath(); ctx.arc(X(uSug), Y(sAt(uSug)), 5, 0, 7); ctx.fill();
+    ctx.font = FONT;
+    ctx.fillStyle = COL.dim; ctx.fillText(L("learning rate (log scale)", "學習率（對數尺度）"), X(1) - 150, H - 4);
+    ctx.fillText(L("too small: loss barely moves", "太小：loss 幾乎不動"), X(-6.9), Y(2.75));
+    ctx.fillStyle = COL.red; ctx.fillText(L(`min ≈ ${fmtLr(uMin)}`, `最低點 ≈ ${fmtLr(uMin)}`), X(uMin) + 8, Y(sm[im][1]) + 18);
+    ctx.fillStyle = COL.green; ctx.fillText(L(`suggested lr ≈ ${fmtLr(uSug)}`, `建議 lr ≈ ${fmtLr(uSug)}`), X(uSug) - 150, Y(2.75));
+    if (stopAt < N) { ctx.fillStyle = COL.orange; ctx.fillText(L("exploded → stop", "發散 → 停止"), Math.min(X(sm[sm.length - 1][0]) + 6, W - 100), Y(2.4)); }
+  }
+  onLang(draw); draw();
+})();
+
+/* ------------------------------------------------------------------
+   F9 · Diagnose train / val curves
+------------------------------------------------------------------ */
+(function curveDemo() {
+  const cv = $("curveCanvas"); if (!cv) return;
+  const W = 720, H = 330, ctx = setupCanvas(cv, W, H), E = 60;
+  const ids = ["cvGood", "cvHigh", "cvLow", "cvUnder", "cvOver", "cvNoisy"];
+  let mode = "cvGood";
+  toggleGroup(ids, (id) => { mode = id; draw(); });
+  const ex = Math.exp;
+  const S = {
+    cvGood: { tr: (e) => 0.22 + 2 * ex(-e / 9), va: (e) => 0.34 + 1.95 * ex(-e / 9), n: 0.015,
+      d: ["Healthy: both fall and level off, small gap", "健康：兩者都下降並趨於平穩，差距小"],
+      f: ["Keep it; try a slightly higher lr or longer schedule for a bit more", "保持；可試稍高的 lr 或更長的排程再擠一點"] },
+    cvHigh: { tr: (e) => 1.25 + 0.25 * Math.sin(e * 1.7) + (e > 34 ? 0.12 * (e - 34) : 0), va: (e) => 1.4 + 0.3 * Math.sin(e * 1.3 + 1) + (e > 34 ? 0.14 * (e - 34) : 0), n: 0.12, spikes: true,
+      d: ["LR too high: stuck high, spiky, then diverges", "LR 太大：卡在高處、劇烈跳動，最後發散"],
+      f: ["Lower lr 3–10×, add warmup, clip gradients", "lr 降 3–10 倍、加 warmup、梯度裁剪"] },
+    cvLow: { tr: (e) => 2.3 - 0.016 * e, va: (e) => 2.36 - 0.015 * e, n: 0.012,
+      d: ["LR too low: slow, almost straight decline", "LR 太小：下降緩慢，幾乎是直線"],
+      f: ["Raise lr 3–10× (run an LR range test)", "lr 提高 3–10 倍（做一次 LR range test）"] },
+    cvUnder: { tr: (e) => 1.15 + 1.1 * ex(-e / 5), va: (e) => 1.22 + 1.1 * ex(-e / 5), n: 0.015,
+      d: ["Underfitting: both plateau high, tiny gap", "欠擬合：兩者都停在高處，差距很小"],
+      f: ["Bigger model, train longer, less regularization", "加大模型、訓練更久、減少正則化"] },
+    cvOver: { tr: (e) => 0.04 + 2.2 * ex(-e / 8), va: (e) => 0.58 + 1.75 * ex(-e / 7) + 0.018 * Math.max(0, e - 14), n: 0.015, best: true,
+      d: ["Overfitting: train keeps falling, val turns up", "過擬合：訓練持續下降，驗證反轉上升"],
+      f: ["Early-stop at the val minimum; more data/augmentation, weight decay, dropout", "在驗證最低點 early stop；更多資料／增強、權重衰減、dropout"] },
+    cvNoisy: { tr: (e) => 0.3 + 1.95 * ex(-e / 9), va: (e) => 0.42 + 1.9 * ex(-e / 9), n: 0.2,
+      d: ["Very noisy: batch too small (or lr a bit high)", "雜訊很大：batch 太小（或 lr 略大）"],
+      f: ["Larger batch or gradient accumulation; lower lr slightly", "加大 batch 或梯度累積；稍微降低 lr"] },
+  };
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const sc = S[mode], r = mulberry32(11 + ids.indexOf(mode));
+    const X = scaler(0, E, 60, W - 24), Y = scaler(0, 2.6, H - 74, 16);
+    axes(ctx, X, Y, 0, E, 0, 2.6, [0, 10, 20, 30, 40, 50, 60], [0, 0.5, 1, 1.5, 2, 2.5], (v) => v, (v) => v.toFixed(1));
+    const series = (f) => Array.from({ length: E + 1 }, (_, e) => {
+      let v = f(e) * (1 + sc.n * gauss(r));
+      if (sc.spikes && r() < 0.12) v += 0.6 * r();
+      return v;
+    });
+    const tr = series(sc.tr), va = series(sc.va);
+    const line = (arr, color) => {
+      ctx.strokeStyle = color; ctx.lineWidth = 2.2; ctx.beginPath();
+      arr.forEach((v, e) => { const y = Y(Math.min(v, 2.6)); e ? ctx.lineTo(X(e), y) : ctx.moveTo(X(e), y); }); ctx.stroke();
+    };
+    line(tr, COL.blue); line(va, COL.orange);
+    ctx.font = FONT; ctx.fillStyle = COL.dim; ctx.fillText(L("epoch", "epoch"), X(E) - 40, Y(0) - 8);
+    legend(ctx, [[L("train loss", "訓練 loss"), COL.blue], [L("validation loss", "驗證 loss"), COL.orange]], W - 170, 30);
+    if (sc.best) {
+      let b = 0; va.forEach((v, e) => { if (v < va[b]) b = e; });
+      ctx.setLineDash([4, 4]); ctx.strokeStyle = COL.green; ctx.beginPath(); ctx.moveTo(X(b), Y(0)); ctx.lineTo(X(b), Y(2.6)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = COL.green; ctx.fillText(L(`best checkpoint (epoch ${b})`, `最佳 checkpoint（第 ${b} epoch）`), X(b) + 6, Y(2.35));
+    }
+    if (mode === "cvHigh") { ctx.fillStyle = COL.red; ctx.fillText(L("→ NaN", "→ NaN"), X(52), Y(2.45)); }
+    ctx.fillStyle = "rgba(27,34,44,.95)"; ctx.fillRect(60, H - 50, W - 84, 46);
+    ctx.font = "bold 13px -apple-system, 'PingFang TC', sans-serif"; ctx.fillStyle = "#fff"; ctx.fillText(L(...sc.d), 72, H - 30);
+    ctx.font = FONT; ctx.fillStyle = COL.green; ctx.fillText(L("Try: ", "嘗試：") + L(...sc.f), 72, H - 12);
+  }
+  onLang(draw); draw();
+})();
+
+/* ------------------------------------------------------------------
+   F9 · Grid vs random search (one important, one unimportant hp)
+------------------------------------------------------------------ */
+(function searchDemo() {
+  const cv = $("searchCanvas"); if (!cv) return;
+  const W = 720, H = 380, ctx = setupCanvas(cv, W, H);
+  let mode = "srGrid", seed = 3;
+  const kEl = bindRange("srK", (v) => `${v * v}`, draw);
+  toggleGroup(["srGrid", "srRand"], (id) => { mode = id; draw(); });
+  $("srNew").addEventListener("click", () => { seed++; draw(); });
+  // validation accuracy: sharp peak in x (log lr), almost flat in y (dropout)
+  const acc = (x, y) => 62 + 30 * Math.exp(-0.5 * ((x - 0.68) / 0.075) ** 2) + 3 * (1 - (y - 0.35) ** 2);
+  const P = { x0: 60, y0: 92, s: 270 }, PX = (x) => P.x0 + x * P.s, PY = (y) => P.y0 + (1 - y) * P.s;
+  const shade = (a) => { const t = Math.max(0, Math.min(1, (a - 60) / 36)); return `rgb(${Math.round(20 + 90 * t)},${Math.round(30 + 190 * t)},${Math.round(45 + 140 * t)})`; };
+  let bg = null;
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const k = +kEl.value, n = k * k, r = mulberry32(seed);
+    if (!bg) { bg = []; for (let i = 0; i < 54; i++) for (let j = 0; j < 54; j++) bg.push([i, j, acc((i + 0.5) / 54, (j + 0.5) / 54)]); }
+    const c = P.s / 54; bg.forEach(([i, j, a]) => { ctx.fillStyle = shade(a); ctx.fillRect(P.x0 + i * c, P.y0 + P.s - (j + 1) * c, c + 0.6, c + 0.6); });
+    const pts = mode === "srGrid"
+      ? Array.from({ length: n }, (_, q) => [(Math.floor(q / k) + 0.5) / k, ((q % k) + 0.5) / k])
+      : Array.from({ length: n }, () => [r(), r()]);
+    // top strip: accuracy as a function of lr alone, with each run's lr marked
+    const SY = scaler(62, 96, 80, 14);
+    ctx.strokeStyle = COL.grid; ctx.strokeRect(P.x0, 10, P.s, 72);
+    curve(ctx, PX, SY, linspace(0, 1, 200), (x) => acc(x, 0.35), COL.green, 2);
+    let best = pts[0]; pts.forEach((p) => { if (acc(...p) > acc(...best)) best = p; });
+    pts.forEach((p) => {
+      ctx.strokeStyle = COL.orange; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(PX(p[0]), 82); ctx.lineTo(PX(p[0]), 70); ctx.stroke();
+      ctx.fillStyle = p === best ? COL.yellow : "#fff"; ctx.strokeStyle = "#0b0f14"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(PX(p[0]), PY(p[1]), p === best ? 6 : 4.5, 0, 7); ctx.fill(); ctx.stroke();
+    });
+    ctx.font = FONT; ctx.fillStyle = COL.dim;
+    ctx.fillText(L("learning rate (log scale) → matters a lot", "學習率（對數尺度）→ 非常重要"), P.x0, P.y0 + P.s + 18);
+    ctx.save(); ctx.translate(P.x0 - 12, P.y0 + P.s); ctx.rotate(-Math.PI / 2); ctx.fillText(L("dropout → barely matters", "dropout → 影響很小"), 0, 0); ctx.restore();
+    ctx.fillText(L("accuracy vs lr", "準確率 vs lr"), P.x0 + 6, 24);
+    // summary on the right
+    const distinct = new Set(pts.map((p) => p[0].toFixed(4))).size, top = Math.max(...bg.map((b) => b[2]));
+    const xR = 380; ctx.font = "bold 14px -apple-system, 'PingFang TC', sans-serif"; ctx.fillStyle = "#fff";
+    ctx.fillText(mode === "srGrid" ? L(`Grid search: ${k} × ${k} = ${n} runs`, `網格搜尋：${k} × ${k} = ${n} 次實驗`) : L(`Random search: ${n} runs`, `隨機搜尋：${n} 次實驗`), xR, 120);
+    ctx.font = FONT; ctx.fillStyle = COL.text;
+    ctx.fillText(L(`distinct learning rates tried: ${distinct}`, `試過的不同學習率：${distinct} 個`), xR, 152);
+    ctx.fillText(L(`best accuracy found: ${acc(...best).toFixed(1)} %`, `找到的最佳準確率：${acc(...best).toFixed(1)} %`), xR, 176);
+    ctx.fillText(L(`best possible: ${top.toFixed(1)} %`, `理論最佳：${top.toFixed(1)} %`), xR, 200);
+    const BX = scaler(60, 96, xR, xR + 300);
+    ctx.fillStyle = COL.card; ctx.fillRect(xR, 216, 300, 16);
+    ctx.fillStyle = COL.yellow; ctx.fillRect(xR, 216, BX(acc(...best)) - xR, 16);
+    ctx.strokeStyle = COL.green; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(BX(top), 210); ctx.lineTo(BX(top), 238); ctx.stroke();
+    ctx.fillStyle = COL.dim;
+    const tip = mode === "srGrid"
+      ? [L("A grid spends its budget re-testing the same", "網格把預算花在重複測試同樣幾個"), L(`${k} lr values while varying dropout,`, `lr 值（${k} 個），同時變動 dropout，`), L("which hardly changes the score.", "而 dropout 幾乎不影響分數。")]
+      : [L("Every random run tries a new lr, so the same", "每次隨機實驗都試一個新的 lr，"), L("budget covers the important axis far more", "所以相同預算下對重要的軸"), L("densely. Try a few new draws.", "覆蓋得密得多。多抽幾次看看。")];
+    tip.forEach((t, i) => ctx.fillText(t, xR, 270 + i * 18));
+  }
+  onLang(draw); draw();
+})();

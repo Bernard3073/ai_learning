@@ -23,6 +23,7 @@ const NAV = [
       { href: "f6-overfitting.html", label: ["F6 · Overfitting", "F6 · 過擬合與泛化"] },
       { href: "f7-regularization.html", label: ["F7 · Regularization", "F7 · 正則化"] },
       { href: "f8-metrics.html", label: ["F8 · Evaluation metrics", "F8 · 評估指標"] },
+      { href: "f9-tuning.html", label: ["F9 · Hyperparameter tuning", "F9 · 超參數調整"] },
     ],
   },
   {

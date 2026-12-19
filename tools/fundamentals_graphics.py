@@ -54,10 +54,11 @@ ROADMAP = (
         stage(2, "Optimization", "優化", [("f3-learning-rate.html", "F3 · Learning rate", "F3 · 學習率"), ("f4-adamw.html", "F4 · Adam vs AdamW", "F4 · Adam vs AdamW")]),
         stage(3, "Stability", "穩定性", [("f5-normalization.html", "F5 · Norm &amp; init", "F5 · 正規化與初始化")]),
         stage(4, "Generalization &amp; evaluation", "泛化與評估", [("f6-overfitting.html", "F6 · Overfitting", "F6 · 過擬合"), ("f7-regularization.html", "F7 · Regularization", "F7 · 正則化"), ("f8-metrics.html", "F8 · Metrics", "F8 · 評估指標")]),
+        stage(5, "Tuning", "調參", [("f9-tuning.html", "F9 · Tuning", "F9 · 超參數調整")]),
     ])
     + '\n        <figcaption>%s</figcaption>\n      </figure>' % bi(
-        "The four stages of the path. Weight decay links them: a regularizer (F7) that lives inside the optimizer (F4).",
-        "學習路徑的四個階段。權重衰減把它們串在一起：它是一種正則化（F7），卻實作在優化器裡（F4）。")
+        "The five stages of the path. Weight decay links them: a regularizer (F7) that lives inside the optimizer (F4). F9 puts everything together.",
+        "學習路徑的五個階段。權重衰減把它們串在一起：它是一種正則化（F7），卻實作在優化器裡（F4）。F9 把全部串起來。")
 )
 
 # ---------- F1 ----------
@@ -208,6 +209,86 @@ F8_THR = demo("thrDemo", "Threshold explorer: confusion matrix, PR and ROC", "�
     "1,000 samples. Slide t to trade recall for precision. Then shrink the positive share: ROC-AUC stays put while the PR curve and precision collapse, which is why PR/AP is preferred for rare positives.",
     "共 1,000 筆樣本。拖動 t 在召回率與精確率之間取捨。接著把正樣本比例調小：ROC-AUC 幾乎不變，PR 曲線與精確率卻大幅下滑，這正是正樣本稀少時偏好 PR/AP 的原因。")
 
+# ---------- F9 ----------
+def _t(x, y, en, zh, cls="dgm-text", extra=""):
+    return ('<text class="%s lang-en" x="%s" y="%s" text-anchor="middle"%s>%s</text>'
+            '<text class="%s lang-zh" x="%s" y="%s" text-anchor="middle"%s>%s</text>' % (cls, x, y, extra, en, cls, x, y, extra, zh))
+
+
+def _box(x, y, w, h, n, l1, l2, cls="dgm-box"):
+    cx = x + w / 2
+    return ('<rect class="%s" x="%s" y="%s" width="%s" height="%s" rx="9"/>' % (cls, x, y, w, h)
+            + _t(cx, y + 22, "%d · %s" % (n, l1[0]), "%d · %s" % (n, l1[1]))
+            + _t(cx, y + 40, l2[0], l2[1], "dgm-text-sm"))
+
+
+_steps = [
+    (("Known recipe", "已知設定"), ("copy a similar setup", "複製相似設定")),
+    (("Sanity check", "健全性檢查"), ("overfit 1 small batch", "過擬合一個小 batch")),
+    (("LR range test", "LR range test"), ("~10× below the min", "取最低點的 1/10")),
+    (("Full baseline", "完整 baseline"), ("log config + seed", "記錄設定與 seed")),
+    (("Read curves", "解讀曲線"), ("train + val loss", "訓練 + 驗證 loss")),
+]
+_flow = []
+for k, (l1, l2) in enumerate(_steps):
+    _flow.append(_box(12 + k * 150, 30, 136, 54, k + 1, l1, l2, "dgm-accent" if k == 4 else "dgm-box"))
+    if k:
+        _flow.append('<path d="M%d 57 L%d 57" class="dgm-line" marker-end="url(#arT)"/>' % (12 + k * 150 - 14, 12 + k * 150 - 2))
+
+
+def _out(x, cls, title, fix, last):
+    cx = x + 68
+    return ('<rect class="%s" x="%d" y="160" width="136" height="74" rx="9"/>' % (cls, x)
+            + _t(cx, 182, title[0], title[1]) + _t(cx, 202, fix[0], fix[1], "dgm-text-sm")
+            + _t(cx, 222, last[0], last[1], "dgm-text-sm", ' fill="#9aa7b4"'))
+
+
+F9_FLOW = """      <figure>
+        <svg viewBox="0 0 760 260" role="img" aria-label="A practical tuning loop">
+          <defs><marker id="arT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9aa7b4"/></marker></defs>
+          %s
+          <path d="M230 84 L230 108" class="dgm-line" marker-end="url(#arT)"/>
+          %s
+          <path d="M650 84 C650 130, 380 120, 380 158" class="dgm-line" marker-end="url(#arT)"/>
+          <path d="M665 84 C665 125, 530 125, 530 158" class="dgm-line" marker-end="url(#arT)"/>
+          <path d="M680 84 L680 158" class="dgm-line" marker-end="url(#arT)"/>
+          %s%s%s
+          %s%s%s
+          %s
+        </svg>
+        <figcaption>%s</figcaption>
+      </figure>""" % (
+    "\n          ".join(_flow),
+    _t(230, 124, "can't → it's a bug, not tuning", "做不到 → 是 bug，不是調參", "dgm-text-sm", ' fill="#f47067"'),
+    _out(312, "dgm-accent3", ("Underfitting", "欠擬合"), ("bigger · longer · ↑ lr", "加大 · 更久 · ↑ lr"), ("↺ fix one thing, rerun", "↺ 修正一項後重跑")),
+    _out(462, "dgm-accent2", ("Overfitting", "過擬合"), ("more data · wd · dropout", "更多資料 · wd · dropout"), ("↺ fix one thing, rerun", "↺ 修正一項後重跑")),
+    _out(612, "dgm-box", ("Good on val", "驗證集表現好"), ("test set once", "只測一次測試集"), ("then stop", "然後結束")),
+    _t(420, 132, "both high", "兩者都高", "dgm-text-sm", ' fill="#f0a36b"'),
+    _t(560, 146, "val ↑", "驗證 ↑", "dgm-text-sm", ' fill="#7ee7c7"'),
+    _t(712, 126, "good", "良好", "dgm-text-sm", ' fill="#9aa7b4"'),
+    "",
+    bi("The tuning loop. Steps 1–3 are cheap and catch most problems; then iterate between a full run and the curves, one change at a time.",
+       "調參迴圈。步驟 1–3 成本低，能抓出大部分問題；之後在完整訓練與曲線之間反覆迭代，一次只改一件事。"))
+
+F9_LRF = demo("lrfDemo", "LR range test: sweep the learning rate in one short run", "LR range test：在一次短訓練中掃過學習率",
+    canvas("lrfCanvas") + "\n" + controls(rng("lrfBeta", "Smoothing β", "平滑係數 β", 0, 0.98, 0.02, 0.9),
+        rng("lrfNoise", "Noise (batch size ↓)", "雜訊（batch 越小越大）", 0.02, 0.4, 0.02, 0.12), btn("lrfNew", "New run", "重新跑一次")),
+    "Gray: raw loss per step while the lr grows from 1e-7 to 10. Blue: its exponential moving average. Red dot: the smoothed minimum. Green: the suggested lr, 10× below it, still on the steep downhill part.",
+    "灰色：lr 從 1e-7 增加到 10 時每一步的原始 loss。藍色：指數移動平均。紅點：平滑後的最低點。綠色：建議的 lr，比最低點小 10 倍，仍在陡峭的下坡段。")
+
+F9_CURVES = demo("curveDemo", "Read the curves: what is going wrong?", "解讀曲線：哪裡出了問題？",
+    canvas("curveCanvas") + "\n" + controls(
+        btn("cvGood", "Healthy", "健康", True), btn("cvHigh", "LR too high", "LR 太大"), btn("cvLow", "LR too low", "LR 太小"),
+        btn("cvUnder", "Underfitting", "欠擬合"), btn("cvOver", "Overfitting", "過擬合"), btn("cvNoisy", "Batch too small", "Batch 太小")),
+    "Each button shows a typical pair of train (blue) and validation (orange) loss curves, with the diagnosis and the fix to try next.",
+    "每個按鈕顯示一組典型的訓練（藍）與驗證（橘）loss 曲線，以及診斷結果與下一步可以嘗試的修正。")
+
+F9_SEARCH = demo("searchDemo", "Grid vs random search with the same budget", "相同預算下的網格搜尋 vs 隨機搜尋",
+    canvas("searchCanvas") + "\n" + controls(btn("srGrid", "Grid", "網格", True), btn("srRand", "Random", "隨機"),
+        rng("srK", "Budget (runs)", "預算（實驗次數）", 2, 6, 1, 3), btn("srNew", "New random draw", "重新隨機抽樣")),
+    "Background: validation accuracy. Only the learning rate (x) really matters; dropout (y) barely does. The strip on top projects every run onto the lr axis: a grid repeats the same few lr values, random search tries a new one every run.",
+    "背景：驗證準確率。只有學習率（x）真正重要，dropout（y）影響很小。上方的長條把每次實驗投影到 lr 軸：網格一直重複少數幾個 lr 值，隨機搜尋則每次都試新的值。")
+
 GRAPHICS = {
     "fundamentals.html": {1: ROADMAP},
     "f1-training.html": {1: F1_LOSS, 2: F1_GD, 3: F1_BACKPROP},
@@ -218,4 +299,5 @@ GRAPHICS = {
     "f6-overfitting.html": {2: F6_POLY},
     "f7-regularization.html": {3: F7_GEO, 4: F7_DROP},
     "f8-metrics.html": {4: F8_THR},
+    "f9-tuning.html": {2: F9_FLOW, 3: F9_LRF, 4: F9_CURVES, 6: F9_SEARCH},
 }

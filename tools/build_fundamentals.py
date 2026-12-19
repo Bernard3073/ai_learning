@@ -26,6 +26,7 @@ PAGES = [
     ("06_overfitting_and_generalization", "f6-overfitting.html", "Overfitting & Generalization", "過擬合與泛化"),
     ("07_regularization", "f7-regularization.html", "Regularization", "正則化"),
     ("08_evaluation_metrics", "f8-metrics.html", "Evaluation Metrics", "評估指標"),
+    ("09_hyperparameter_tuning", "f9-tuning.html", "Hyperparameter Tuning", "超參數調整"),
 ]
 LINKS = {n: (p, en, zh) for n, p, en, zh in PAGES}
 LINKS["1 - The Transformer Architecture"] = ("transformer.html", "The Transformer Architecture", "Transformer 架構")
@@ -138,12 +139,24 @@ def blocks(md, lang):
         if re.match(r"[-*] ", s) or re.match(r"\d+\. ", s):
             flush()
             ordered = bool(re.match(r"\d+\. ", s))
-            items = []
+            items = []  # [text, [sub-items], sub-list ordered?]; one nesting level (indent >= 2)
             while i < len(lines) and (re.match(r"\s*([-*]|\d+\.) ", lines[i])):
-                items.append(re.sub(r"^\s*([-*]|\d+\.) ", "", lines[i]))
+                ind = len(lines[i]) - len(lines[i].lstrip())
+                text = re.sub(r"^\s*([-*]|\d+\.) ", "", lines[i])
+                if ind >= 2 and items:
+                    items[-1][1].append(text)
+                    items[-1][2] = bool(re.match(r"\s*\d+\. ", lines[i]))
+                else:
+                    items.append([text, [], False])
                 i += 1
             tag = "ol" if ordered else "ul"
-            out.append("<%s>%s</%s>" % (tag, "".join("<li>%s</li>" % inline(t, lang) for t in items), tag))
+            def li(t, subs, sub_ordered):
+                inner = inline(t, lang)
+                if subs:
+                    st = "ol" if sub_ordered else "ul"
+                    inner += "<%s>%s</%s>" % (st, "".join("<li>%s</li>" % inline(x, lang) for x in subs), st)
+                return "<li>%s</li>" % inner
+            out.append("<%s>%s</%s>" % (tag, "".join(li(*it) for it in items), tag))
             continue
         if s.startswith(">"):
             flush()
