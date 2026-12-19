@@ -38,10 +38,10 @@ function gaussDist(mu, sig, bimodal) {
     ctx.font = "12px -apple-system, sans-serif";
     // --- side view: camera + ray
     const ry = 70;
-    ctx.fillStyle = "#9aa7b4"; ctx.fillText("Side view of the ray through one pixel", 16, 20);
+    ctx.fillStyle = "#9aa7b4"; ctx.fillText(L("Side view of the ray through one pixel", "通過單一像素的射線側視圖"), 16, 20);
     ctx.fillStyle = "#6ea8fe";
     ctx.beginPath(); ctx.moveTo(30, ry - 14); ctx.lineTo(58, ry); ctx.lineTo(30, ry + 14); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#d6dde6"; ctx.fillText("cam", 22, ry + 32);
+    ctx.fillStyle = "#d6dde6"; ctx.fillText(L("cam", "相機"), 22, ry + 32);
     ctx.strokeStyle = "rgba(154,167,180,.35)"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(58, ry - 6); ctx.lineTo(X1 + 10, ry - 30); ctx.moveTo(58, ry + 6); ctx.lineTo(X1 + 10, ry + 30); ctx.stroke();
     ctx.strokeStyle = "#2b3340"; ctx.beginPath(); ctx.moveTo(58, ry); ctx.lineTo(X1 + 10, ry); ctx.stroke();
@@ -55,7 +55,7 @@ function gaussDist(mu, sig, bimodal) {
 
     // --- bar chart α
     const bx = 40, by = 155, bw = 420, bh = 180;
-    ctx.fillStyle = "#9aa7b4"; ctx.fillText("α = softmax(depth logits) over D = 41 bins", bx, by - 6);
+    ctx.fillStyle = "#9aa7b4"; ctx.fillText(L("α = softmax(depth logits) over D = 41 bins", "α = softmax(深度 logits)，共 D = 41 個區間"), bx, by - 6);
     ctx.strokeStyle = "#2b3340"; ctx.strokeRect(bx, by, bw, bh);
     const cw = bw / DBINS;
     for (let i = 0; i < DBINS; i++) {
@@ -68,7 +68,7 @@ function gaussDist(mu, sig, bimodal) {
 
     // --- outer-product heatmap
     const hx = 520, hy = 155, hw = 220, hh = 180, rh = hh / DBINS, colw = hw / ctxVec.length;
-    ctx.fillStyle = "#9aa7b4"; ctx.fillText("c_d = α_d · c   (D × C slice)", hx, hy - 6);
+    ctx.fillStyle = "#9aa7b4"; ctx.fillText(L("c_d = α_d · c   (D × C slice)", "c_d = α_d · c   （D × C 切片）"), hx, hy - 6);
     const vmax = amax * Math.max(...ctxVec);
     for (let i = 0; i < DBINS; i++) for (let k = 0; k < ctxVec.length; k++) {
       ctx.fillStyle = cmap((a[i] * ctxVec[k]) / vmax);
@@ -77,9 +77,10 @@ function gaussDist(mu, sig, bimodal) {
     ctx.strokeStyle = "#2b3340"; ctx.strokeRect(hx, hy, hw, hh);
     ctx.fillStyle = "#9aa7b4";
     ctx.fillText("4m", hx - 26, hy + 8); ctx.fillText("45m", hx - 30, hy + hh);
-    ctx.fillText("channels →", hx + hw - 70, hy + hh + 16);
+    ctx.fillText(L("channels →", "通道 →"), hx + hw - 70, hy + hh + 16);
   }
   [mu, sig, bi].forEach((el) => el.addEventListener("input", draw));
+  document.addEventListener("langchange", draw);
   draw();
 })();
 
@@ -170,9 +171,10 @@ function gaussDist(mu, sig, bimodal) {
     // ego car
     const [ex, ey] = toScr(2.3, 1);
     ctx.fillStyle = "#6ea8fe"; ctx.fillRect(ex, ey, 2 * S, 4.6 * S);
-    ctx.fillStyle = "#d6dde6"; ctx.fillText("ego ↑ forward", W / 2 + 14, H / 2 + 4);
+    ctx.fillStyle = "#d6dde6"; ctx.fillText(L("ego ↑ forward", "自車 ↑ 前方"), W / 2 + 14, H / 2 + 4);
   }
   [sig, showRays, showGT].forEach((el) => el.addEventListener("input", draw));
+  document.addEventListener("langchange", draw);
   draw();
 })();
 
@@ -187,27 +189,28 @@ function gaussDist(mu, sig, bimodal) {
   const keep = sid.map((r, i) => i === sid.length - 1 || sid[i + 1] !== r);
   const kept = cs.filter((_, i) => keep[i]), diff = kept.map((x, i) => (i ? x - kept[i - 1] : x));
   const msgs = [
-    "Raw frustum points: each has a pillar id (which BEV cell it falls in) and a feature (1-D here).",
-    "1 · Sort points by pillar id so that points in the same pillar are contiguous.",
-    "2 · Take the cumulative sum of features over the sorted list.",
-    "3 · Keep only the last point of every pillar (where the next id differs).",
-    "4 · Subtract consecutive kept cumsums. The result is each pillar's sum: no scatter or atomics needed.",
+    ["Raw frustum points: each has a pillar id (which BEV cell it falls in) and a feature (1-D here).", "原始視錐點：每個點都有一個柱體 id（落在哪個 BEV 單元）和一個特徵（這裡是 1 維）。"],
+    ["1 · Sort points by pillar id so that points in the same pillar are contiguous.", "1 · 依柱體 id 排序，讓同一個柱體的點相鄰排列。"],
+    ["2 · Take the cumulative sum of features over the sorted list.", "2 · 對排序後的列表計算特徵的累積和。"],
+    ["3 · Keep only the last point of every pillar (where the next id differs).", "3 · 只保留每個柱體的最後一個點（下一個 id 不同的位置）。"],
+    ["4 · Subtract consecutive kept cumsums. The result is each pillar's sum: no scatter or atomics needed.", "4 · 將相鄰保留下來的累積和相減，結果就是每個柱體的總和：不需要 scatter 或原子操作。"],
   ];
   let step = 0;
   const row = (h, arr, cls = () => "") => `<tr><th class="rowh">${h}</th>${arr.map((x, i) => `<td class="${cls(i)}">${x}</td>`).join("")}</tr>`;
   function render() {
     let h = '<table class="steptbl">';
-    if (step === 0) { h += row("pillar id", raw.id) + row("feature", raw.v); }
+    if (step === 0) { h += row(L("pillar id", "柱體 id"), raw.id) + row(L("feature", "特徵"), raw.v); }
     else {
-      h += row("pillar id", sid) + row("feature", sv);
-      if (step >= 2) h += row("cumsum", cs, (i) => (step >= 3 ? (keep[i] ? "hl" : "dim") : ""));
+      h += row(L("pillar id", "柱體 id"), sid) + row(L("feature", "特徵"), sv);
+      if (step >= 2) h += row(L("cumsum", "累積和"), cs, (i) => (step >= 3 ? (keep[i] ? "hl" : "dim") : ""));
     }
     h += "</table>";
-    if (step === 4) h += '<table class="steptbl">' + row("pillar", [0, 1, 2]) + row("sum", diff, () => "hl") + "</table>";
+    if (step === 4) h += '<table class="steptbl">' + row(L("pillar", "柱體"), [0, 1, 2]) + row(L("sum", "總和"), diff, () => "hl") + "</table>";
     el.innerHTML = h;
-    document.getElementById("csMsg").textContent = msgs[step];
+    document.getElementById("csMsg").textContent = L(...msgs[step]);
   }
   document.getElementById("csNext").onclick = () => { step = Math.min(4, step + 1); render(); };
   document.getElementById("csPrev").onclick = () => { step = Math.max(0, step - 1); render(); };
+  document.addEventListener("langchange", render);
   render();
 })();

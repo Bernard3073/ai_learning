@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="title-zh" content="4 · StreamPETR · 注意力圖譜" />
+  <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
   <title>4 · StreamPETR · Attention Atlas</title>
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
@@ -13,6 +15,7 @@
   <aside id="sidebar"></aside>
   <main>
     <article>
+      <div class="lang-en">
       <div class="eyebrow">Chapter 4 · 3D Perception</div>
       <h1>StreamPETR</h1>
       <p class="lead">
@@ -52,6 +55,46 @@
         motion forward. Only ~256 vectors per frame travel through time, versus a whole 200×200 BEV map.</p>
 
       <h2>Architecture overview</h2>
+      </div>
+      <div class="lang-zh">
+      <div class="eyebrow">第 4 章 · 3D 感知</div>
+      <h1>StreamPETR</h1>
+      <p class="lead">
+        <em>「Exploring Object-Centric Temporal Modeling for Efficient Multi-View 3D Object Detection」</em>
+        （Wang 等人，2023）。StreamPETR 完全捨棄了密集的 BEV 網格。它透過記憶佇列，逐幀傳遞一小組
+        <strong>object queries</strong>——以幾乎為零的成本做長期時序建模，僅靠相機就達到 LiDAR 等級的準確度。
+      </p>
+      <div class="pills">
+        <span class="pill">稀疏 object queries</span>
+        <span class="pill">記憶佇列</span>
+        <span class="pill">線上 / 串流</span>
+        <span class="pill">67.6% NDS · 31.7 FPS</span>
+      </div>
+
+      <h2>建模時間的三種方式</h2>
+      <p>StreamPETR 把整個領域歸結為一個選擇：在幀與幀之間要攜帶<em>什麼</em>：</p>
+      <table>
+        <thead><tr><th>範式</th><th>攜帶的內容</th><th>成本 / 限制</th><th>範例</th></tr></thead>
+        <tbody>
+          <tr><td>BEV 時序</td><td>密集的 BEV 特徵圖</td><td>變形是剛性的 → 難以處理移動物體；需要很大的感受野</td><td>BEVFormer</td></tr>
+          <tr><td>透視視角時序</td><td>多幀影像特徵</td><td>cross-attn 每一幀都要重新聚合 → 長歷史成本高昂</td><td>PETRv2</td></tr>
+          <tr><td><strong>以物體為中心</strong></td><td><strong>稀疏的 object queries</strong></td><td><strong>記憶體極小，能自然地建模運動</strong></td><td><strong>StreamPETR</strong></td></tr>
+        </tbody>
+      </table>
+      <p>形式上，BEV 時序以遞迴方式融合密集地圖，
+        \( \tilde F_{bev}^{t} = \varphi(\tilde F_{bev}^{t-1}, F_{bev}^{t}) \)，只能建模<em>靜態</em>特徵。
+        StreamPETR 則傳遞物體特徵，
+        \( \tilde F_{obj}^{t-1} = \mu(F_{obj}^{t-1}, M) \)，其中 \(\mu\) 套用運動屬性 \(M\)
+        （相對時間 \(\Delta t\)、速度 \(v\)、自車位姿 \(E\)）——因此 query 可以被<em>移動</em>到其物體將會出現的位置。</p>
+
+      <h2>核心想法：把 object queries 當作隱藏狀態</h2>
+      <p>在 DETR/PETR 中，一組固定的 <strong>object queries</strong> 透過對影像特徵做 cross-attention，各自偵測一個物體。
+        StreamPETR 的突破在於：把這些 queries 當成 RNN 的隱藏狀態——上一幀找到物體的 queries 會被
+        <strong>保留並傳遞</strong>到這一幀，把身分與運動資訊帶往下一幀。每幀只有約 256 個向量在時間中傳遞，
+        而不是整張 200×200 的 BEV 地圖。</p>
+
+      <h2>架構總覽</h2>
+      </div>
       <figure>
         <svg viewBox="0 0 720 360" role="img" aria-label="StreamPETR architecture with memory queue and propagation transformer">
           <!-- memory queue -->
@@ -101,10 +144,12 @@
           <path class="dgm-line-accent" d="M630 220 L630 300 L120 300 L120 110" stroke-dasharray="5 3"/>
           <text class="dgm-text-sm" x="380" y="318" text-anchor="middle">recurrent: top-K foreground queries flow back into the queue (FIFO)</text>
         </svg>
-        <figcaption>StreamPETR = image encoder + memory queue + propagation transformer. Each frame, queries
-          interact with history queries and image features, then the best ones are pushed back into the queue.</figcaption>
+        <figcaption><span class="lang-en">StreamPETR = image encoder + memory queue + propagation transformer. Each frame, queries
+          interact with history queries and image features, then the best ones are pushed back into the queue.</span><span class="lang-zh">StreamPETR = 影像編碼器 + 記憶佇列 + 傳遞 Transformer。每一幀，queries
+          會與歷史 queries 及影像特徵互動，接著把最好的那些推回佇列中。</span></figcaption>
       </figure>
 
+      <div class="lang-en">
       <h2>① The memory queue</h2>
       <p>A FIFO buffer of size \(N \times K\) — by default \(N=4\) frames, \(K=256\) objects per frame. After a
         configurable interval \(\tau\), the <strong>top-K queries by classification score</strong> (the likely
@@ -157,6 +202,56 @@
 
       <h2>Pseudo-code for the streaming loop</h2>
       <div class="code-label">PyTorch-style · StreamPETR per-frame inference (conceptual)</div>
+      </div>
+      <div class="lang-zh">
+      <h2>① 記憶佇列</h2>
+      <p>一個大小為 \(N \times K\) 的 FIFO 緩衝區——預設 \(N=4\) 幀、每幀 \(K=256\) 個物體。每隔一段可設定的間隔
+        \(\tau\)，<strong>分類分數最高的 top-K 個 queries</strong>（可能的前景物體）會連同其上下文嵌入 \(Q_c\)、
+        中心 \(Q_p\)、速度 \(v\)、相對時間 \(\Delta t\) 與自車位姿 \(E\) 一起被儲存。最舊的一幀會被丟棄。
+        長期歷史就是靠它攜帶的——而且成本很低，因為只存前景物體，而不是密集地圖。</p>
+
+      <h2>② 運動感知層正規化（MLN）</h2>
+      <p>儲存的物體是在<em>過去</em>的自車座標系中偵測到的，而且可能已經<em>移動</em>。MLN 同時修正這兩點：</p>
+      <p><strong>(a) 幾何對齊。</strong>利用自車位姿的變化，把儲存的 3D 中心轉換到目前的自車座標系：</p>
+      <p>$$ E_{t-1}^{t} = (E_t)^{-1}\, E_{t-1}, \qquad \tilde Q_p^{\,t} = E_{t-1}^{t}\, Q_p^{\,t-1} $$</p>
+      <p><strong>(b) 隱式運動編碼。</strong>運動屬性（自車轉換 \(E_{t-1}^t\)、速度 \(v\)、時間差 \(\Delta t\)）
+        被攤平後送入線性層，產生<em>條件式</em> LayerNorm 的仿射參數——網路預設的 scale/shift
+        被替換成由運動推導出的 \(\gamma, \beta\)：</p>
+      <p>$$ \text{MLN}(x) = \gamma(M) \odot \frac{x - \mu}{\sigma} + \beta(M),\qquad M = [\,E_{t-1}^{t},\, v,\, \Delta t\,] $$</p>
+      <div class="callout">
+        <span class="tag">為什麼用條件式 LN？</span>
+        MLN 不寫死一個線性運動模型，而是讓網路<em>學習</em>運動屬性該如何重塑每個 query 的特徵——
+        這個做法借自條件式生成（FiLM / AdaLN）。它把 query 的表示移向其物體目前所在的位置。
+      </div>
+
+      <h2>③ 傳遞 Transformer（propagation transformer）</h2>
+      <p>共六層，每層包含三個部分：</p>
+      <ol>
+        <li><strong>MLN</strong> — 套用在記憶 queries 上，做運動補償（如上所述）。</li>
+        <li><strong>混合注意力（Hybrid attention）</strong> — 取代一般的 self-attention。目前的 queries 同時注意彼此
+          <em>以及</em>傳遞過來的記憶 queries，一步完成時序建模並抑制重複偵測。</li>
+        <li><strong>Cross-attention</strong> — 目前的 queries 讀取多視角影像特徵。PETR 的
+          <strong>3D 位置嵌入（3D PE）</strong>被加到影像特徵上，讓 2D 像素帶有其 3D 射線幾何資訊，
+          使 query 不需顯式投影就能匹配到正確的像素。</li>
+      </ol>
+
+      <h2>以物體為中心 vs. BEV 時序，並列比較</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>BEVFormer（BEV 時序）</h3>
+          <p>每一幀都對密集的 BEV 地圖做變形。剛性變形假設世界是靜止的 → 移動物體會被抹開；
+             需要很大的感受野才能把它們恢復。</p>
+        </div>
+        <div class="card">
+          <h3>StreamPETR（以物體為中心）</h3>
+          <p>依每個物體自己的速度移動個別的 object query。運動是一等公民，記憶體極小
+             （約數 KB），歷史可以延伸到許多幀。</p>
+        </div>
+      </div>
+
+      <h2>串流迴圈的虛擬碼</h2>
+      <div class="code-label">PyTorch 風格 · StreamPETR 逐幀推論（概念）</div>
+      </div>
       <pre><code class="language-python">memory = MemoryQueue(n_frames=4, k=256)   # FIFO of object queries + motion attrs
 
 def step(images, ego_pose, dt):
@@ -183,6 +278,7 @@ def step(images, ego_pose, dt):
     return boxes
 </code></pre>
 
+      <div class="lang-en">
       <div class="callout tip">
         <span class="tag">Key takeaways</span>
         StreamPETR shows you don't need a dense intermediate (BEV) for temporal modeling. Carrying a few
@@ -194,6 +290,20 @@ def step(images, ego_pose, dt):
       <div class="page-nav">
         <a href="bevformer.html"><span>← Previous</span> 3 · BEVFormer</a>
         <a class="next" href="depth-bev.html"><span>Next →</span> Depth-based BEV: LSS &amp; BEVDepth</a>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <div class="callout tip">
+        <span class="tag">重點整理</span>
+        StreamPETR 證明了時序建模不需要密集的中間表示（BEV）。透過<strong>記憶佇列</strong>攜帶少量
+        <strong>object queries</strong>，以 <strong>MLN</strong> 做運動補償，再由<strong>傳遞 Transformer</strong> 融合，
+        就能以幾乎可忽略的計算量取得長期上下文——是第一個在 nuScenes 上能與 LiDAR 匹敵的純相機線上方法。
+      </div>
+
+      <div class="page-nav">
+        <a href="bevformer.html"><span>← 上一頁</span> 3 · BEVFormer</a>
+        <a class="next" href="depth-bev.html"><span>下一頁 →</span> 深度式 BEV：LSS 與 BEVDepth</a>
+      </div>
       </div>
     </article>
   </main>

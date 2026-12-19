@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="title-zh" content="2 · 注意力機制 · 注意力圖譜" />
+  <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
   <title>2 · Attention Mechanisms · Attention Atlas</title>
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
@@ -13,6 +15,7 @@
   <aside id="sidebar"></aside>
   <main>
     <article>
+      <div class="lang-en">
       <div class="eyebrow">Chapter 2 · Foundations</div>
       <h1>Attention Mechanisms, Zoomed In</h1>
       <p class="lead">
@@ -21,7 +24,18 @@
         vision and 3D perception tractable. Deformable attention in particular is the engine inside BEVFormer
         and StreamPETR.
       </p>
+      </div>
+      <div class="lang-zh">
+      <div class="eyebrow">第 2 章 · 基礎</div>
+      <h1>放大檢視注意力機制</h1>
+      <p class="lead">
+        「注意力」是一個換上許多不同裝扮的概念。我們先從零把它建立起來，再走過整個家族——
+        self、cross、masked、multi-head——最後介紹讓視覺與 3D 感知變得可行的<strong>高效變體</strong>。
+        其中 deformable attention 正是 BEVFormer 與 StreamPETR 內部的引擎。
+      </p>
+      </div>
 
+      <div class="lang-en">
       <h2>The core: scaled dot-product attention</h2>
       <p>Every token emits three projections of itself:</p>
       <ul>
@@ -33,6 +47,20 @@
       <p>The dot product \(QK^\top\) scores how well each query matches each key; dividing by \(\sqrt{d_k}\)
         keeps the scores from exploding as dimension grows (which would saturate the softmax). The softmax
         turns scores into a probability distribution, and we take a weighted average of the values.</p>
+      </div>
+      <div class="lang-zh">
+      <h2>核心：scaled dot-product attention</h2>
+      <p>每個 token 都會產生自己的三種投影：</p>
+      <ul>
+        <li><strong>Query (Q)</strong> —「我在找什麼？」</li>
+        <li><strong>Key (K)</strong> —「我能提供什麼？」</li>
+        <li><strong>Value (V)</strong> —「如果被選中，我實際交出的內容。」</li>
+      </ul>
+      <p>$$ \text{Attention}(Q,K,V) = \underbrace{\text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)}_{\text{注意力權重 } A}\, V $$</p>
+      <p>內積 \(QK^\top\) 衡量每個 query 與每個 key 的匹配程度；除以 \(\sqrt{d_k}\)
+        可避免分數隨維度增加而爆大（那會讓 softmax 飽和）。softmax 把分數轉成機率分佈，
+        我們再對 values 取加權平均。</p>
+      </div>
 
       <figure>
         <svg viewBox="0 0 700 230" role="img" aria-label="Scaled dot-product attention dataflow">
@@ -54,10 +82,15 @@
           <path class="dgm-line" d="M90 180 L510 180 L510 125"/>
           <path class="dgm-line" d="M620 125 L640 125"/>
         </svg>
-        <figcaption>Q·Kᵀ → scale → softmax → weighted sum of V. The softmax row is the “attention map”.</figcaption>
+        <figcaption><span class="lang-en">Q·Kᵀ → scale → softmax → weighted sum of V. The softmax row is the “attention map”.</span><span class="lang-zh">Q·Kᵀ → 縮放 → softmax → 對 V 加權總和。softmax 的每一列就是「注意力圖」。</span></figcaption>
       </figure>
 
+      <div class="lang-en">
       <div class="code-label">PyTorch · scaled dot-product attention</div>
+      </div>
+      <div class="lang-zh">
+      <div class="code-label">PyTorch · scaled dot-product attention</div>
+      </div>
       <pre><code class="language-python">import torch, torch.nn.functional as F
 
 def attention(q, k, v, mask=None):
@@ -73,6 +106,7 @@ def attention(q, k, v, mask=None):
 # out = F.scaled_dot_product_attention(q, k, v, attn_mask=mask)
 </code></pre>
 
+      <div class="lang-en">
       <h2>Multi-head attention</h2>
       <p>One attention map can only express one “relationship.” <strong>Multi-head</strong> attention runs
         <code>h</code> attentions in parallel, each in a lower-dimensional subspace, so different heads can
@@ -80,6 +114,15 @@ def attention(q, k, v, mask=None):
         projected back:</p>
       <p>$$ \text{MultiHead}(Q,K,V) = \text{Concat}(\text{head}_1,\dots,\text{head}_h)\,W^O,\quad
             \text{head}_i = \text{Attention}(QW_i^Q, KW_i^K, VW_i^V) $$</p>
+      </div>
+      <div class="lang-zh">
+      <h2>Multi-head attention</h2>
+      <p>一張注意力圖只能表達一種「關係」。<strong>Multi-head</strong> attention 會平行執行
+        <code>h</code> 個注意力，每個都在較低維度的子空間中運作，讓不同的 head 能各自專精
+        （一個追蹤語法、另一個追蹤指代關係等）。結果串接後再投影回去：</p>
+      <p>$$ \text{MultiHead}(Q,K,V) = \text{Concat}(\text{head}_1,\dots,\text{head}_h)\,W^O,\quad
+            \text{head}_i = \text{Attention}(QW_i^Q, KW_i^K, VW_i^V) $$</p>
+      </div>
 
       <figure>
         <svg viewBox="0 0 620 170" role="img" aria-label="Multi-head attention splits into heads then concatenates">
@@ -93,9 +136,10 @@ def attention(q, k, v, mask=None):
           <path class="dgm-line" d="M250 32 L300 85 M250 85 L330 85 M250 138 L300 85"/>
           <path class="dgm-line" d="M430 85 L470 85"/>
         </svg>
-        <figcaption>Project into h subspaces, attend independently, concatenate, project out. BEVFormer/StreamPETR use 8 heads.</figcaption>
+        <figcaption><span class="lang-en">Project into h subspaces, attend independently, concatenate, project out. BEVFormer/StreamPETR use 8 heads.</span><span class="lang-zh">投影到 h 個子空間、各自獨立做注意力、串接、再投影輸出。BEVFormer/StreamPETR 使用 8 個 head。</span></figcaption>
       </figure>
 
+      <div class="lang-en">
       <h2>Self-attention vs. cross-attention</h2>
       <div class="grid">
         <div class="card">
@@ -117,17 +161,50 @@ def attention(q, k, v, mask=None):
         <strong>BEV grid</strong> (BEVFormer), and the keys/values are <strong>image features from
         multiple cameras</strong>. The mechanism is identical — only the source of Q/K/V changes.
       </div>
+      </div>
+      <div class="lang-zh">
+      <h2>Self-attention 與 cross-attention</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Self-attention</h3>
+          <p>Q、K、V 全部來自<strong>同一個</strong>序列，token 彼此提供上下文。
+             每個編碼器層都會使用，解碼器中則使用（遮罩版）。</p>
+          <p style="color:var(--text-dim)"><code>attn(X, X, X)</code></p>
+        </div>
+        <div class="card">
+          <h3>Cross-attention</h3>
+          <p>Q 來自一個序列，K/V 來自<strong>另一個</strong>序列。解碼器就是這樣讀取編碼器，
+             DETR / StreamPETR 中的 <em>object queries</em> 也是這樣讀取影像特徵。</p>
+          <p style="color:var(--text-dim)"><code>attn(queries, feats, feats)</code></p>
+        </div>
+      </div>
+      <div class="callout">
+        <span class="tag">第 3、4 章會用到</span>
+        在 3D 感知中，「queries」變成<strong>可學習的物體</strong>（DETR/StreamPETR）或一個
+        <strong>BEV 網格</strong>（BEVFormer），而 keys/values 則是<strong>來自多個相機的影像特徵</strong>。
+        機制完全相同——改變的只是 Q/K/V 的來源。
+      </div>
+      </div>
 
+      <div class="lang-en">
       <h2>Masked (causal) attention</h2>
       <p>In autoregressive generation a token must not see the future. A triangular mask sets future scores
         to \(-\infty\) before the softmax, so they get zero weight.</p>
       <div class="code-label">PyTorch · causal mask</div>
+      </div>
+      <div class="lang-zh">
+      <h2>遮罩（因果）注意力</h2>
+      <p>在自迴歸生成中，token 不能看到未來。三角遮罩會在 softmax 之前把未來位置的分數設為
+        \(-\infty\)，使它們的權重為零。</p>
+      <div class="code-label">PyTorch · 因果遮罩</div>
+      </div>
       <pre><code class="language-python">seq = 5
 mask = torch.tril(torch.ones(seq, seq))   # lower-triangular 1s
 # position i can attend to j only if j <= i
 # scores.masked_fill(mask == 0, -inf) -> softmax zeros out the future
 </code></pre>
 
+      <div class="lang-en">
       <h2>The efficiency problem</h2>
       <p>Full attention is \(O(n^2)\). A single 1600×900 camera image at stride 16 is ~5,600 tokens
         <em>per view</em>, times 6 cameras, times a temporal window — global attention is hopeless. The
@@ -145,6 +222,26 @@ mask = torch.tril(torch.ones(seq, seq))   # lower-triangular 1s
         <li>\(A_{ij}\) = learned attention weight, \(\sum_j A_{ij}=1\). No softmax over all keys needed.</li>
         <li>\(x(p+\Delta p)\) is read by <strong>bilinear interpolation</strong> (sub-pixel sampling).</li>
       </ul>
+      </div>
+      <div class="lang-zh">
+      <h2>效率問題</h2>
+      <p>完整注意力是 \(O(n^2)\)。單張 1600×900 的相機影像在 stride 16 下，<em>每個視角</em>就約有 5,600 個 token，
+        再乘上 6 台相機、再乘上時間視窗——全域注意力根本不可行。學界因此提出更便宜的變體，
+        其中有三種對本網站很重要：</p>
+
+      <h3>1 · Deformable attention <span style="color:var(--text-dim);font-weight:400">（最關鍵的一種）</span></h3>
+      <p>每個 query 不再注意<em>所有</em>的 keys，而是在參考點周圍預測少數幾個
+        <strong>取樣偏移量</strong>，只對這幾個位置做注意力，權重則是學習而來。
+        成本從 \(O(n^2)\) 降到 \(O(n \cdot K)\)，其中 \(K\) 很小（例如 4–8）。</p>
+      <p>以下是 Deformable DETR 的公式（BEVFormer 直接引用）：</p>
+      <p>$$ \text{DeformAttn}(q, p, x) = \sum_{i=1}^{H} W_i \sum_{j=1}^{K} A_{ij}\, W_i'\, x\big(p + \Delta p_{ij}\big) $$</p>
+      <ul>
+        <li>\(q\) = query，\(p\) = 它的 2D 參考點，\(x\) = 特徵圖。</li>
+        <li>\(\Delta p_{ij}\) = 學習而來的取樣偏移（模型<em>想看哪裡就看哪裡</em>）。</li>
+        <li>\(A_{ij}\) = 學習而來的注意力權重，\(\sum_j A_{ij}=1\)。不需要對所有 keys 做 softmax。</li>
+        <li>\(x(p+\Delta p)\) 透過<strong>雙線性插值</strong>讀取（次像素取樣）。</li>
+      </ul>
+      </div>
 
       <figure>
         <svg viewBox="0 0 640 240" role="img" aria-label="Deformable attention samples a few points around a reference">
@@ -175,11 +272,17 @@ mask = torch.tril(torch.ones(seq, seq))   # lower-triangular 1s
           <text class="dgm-text-sm" x="505" y="142" text-anchor="middle">• K weights A (how much)</text>
           <text class="dgm-text-sm" x="505" y="162" text-anchor="middle">→ weighted sum, O(K) not O(n)</text>
         </svg>
-        <figcaption>Deformable attention: a query samples only K points (green) near its reference (blue),
-          at learned offsets, via bilinear interpolation.</figcaption>
+        <figcaption><span class="lang-en">Deformable attention: a query samples only K points (green) near its reference (blue),
+          at learned offsets, via bilinear interpolation.</span><span class="lang-zh">Deformable attention：一個 query 只在其參考點（藍色）附近、依學習到的偏移，
+          以雙線性插值取樣 K 個點（綠色）。</span></figcaption>
       </figure>
 
+      <div class="lang-en">
       <div class="code-label">PyTorch · deformable sampling, conceptually</div>
+      </div>
+      <div class="lang-zh">
+      <div class="code-label">PyTorch · deformable 取樣的概念實作</div>
+      </div>
       <pre><code class="language-python">import torch, torch.nn.functional as F
 
 def deformable_sample(feat, ref_pts, offsets, weights):
@@ -201,6 +304,7 @@ def deformable_sample(feat, ref_pts, offsets, weights):
     out = (sampled * weights[:, None]).sum(-1)           # weight & sum over K
     return out.permute(0, 2, 1)                          # (B, Q, C)
 </code></pre>
+      <div class="lang-en">
       <div class="callout tip">
         <span class="tag">Why this matters</span>
         Deformable attention is exactly how <strong>BEVFormer's spatial cross-attention</strong> lets each BEV
@@ -218,7 +322,27 @@ def deformable_sample(feat, ref_pts, offsets, weights):
         instead of \(O(n^2)\). <strong>FlashAttention</strong> keeps exact softmax attention but computes it
         in tiles that stay in fast SRAM, never materialising the full \(n\times n\) matrix — same result,
         far less memory. In PyTorch it's automatic via <code>F.scaled_dot_product_attention</code>.</p>
+      </div>
+      <div class="lang-zh">
+      <div class="callout tip">
+        <span class="tag">為什麼這很重要</span>
+        Deformable attention 正是 <strong>BEVFormer 的 spatial cross-attention</strong> 讓每個 BEV
+        單元只取樣它投影到的相機像素的方式，也是其 <strong>temporal self-attention</strong>
+        取樣前一張 BEV 地圖的方式——把一個不可能的 \(O(n^2)\) 問題變成便宜的問題。
+      </div>
 
+      <h3>2 · 視窗 / 局部注意力（Swin）</h3>
+      <p>把注意力限制在不重疊的局部視窗內，下一層再<em>平移</em>視窗，讓資訊能跨越邊界流動。
+        成本因此與影像大小成線性關係。常作為骨幹網路（Swin Transformer）提供特徵給 3D 偵測器。</p>
+
+      <h3>3 · 線性注意力與 FlashAttention</h3>
+      <p><strong>線性注意力</strong>重新排列數學運算（核特徵映射），讓成本變成 \(O(n)\)
+        而不是 \(O(n^2)\)。<strong>FlashAttention</strong> 保留精確的 softmax 注意力，但以分塊方式在快速的 SRAM 中計算，
+        從不實體化完整的 \(n\times n\) 矩陣——結果相同，記憶體用量少得多。
+        在 PyTorch 中透過 <code>F.scaled_dot_product_attention</code> 自動啟用。</p>
+      </div>
+
+      <div class="lang-en">
       <h2>Cheat-sheet</h2>
       <table>
         <thead><tr><th>Variant</th><th>Idea</th><th>Cost</th><th>Where you'll see it</th></tr></thead>
@@ -231,10 +355,33 @@ def deformable_sample(feat, ref_pts, offsets, weights):
           <tr><td>FlashAttention</td><td>tiled exact softmax</td><td>O(n²) time, O(n) mem</td><td>fast training/inference</td></tr>
         </tbody>
       </table>
+      </div>
+      <div class="lang-zh">
+      <h2>速查表</h2>
+      <table>
+        <thead><tr><th>變體</th><th>概念</th><th>成本</th><th>會在哪裡看到</th></tr></thead>
+        <tbody>
+          <tr><td>Scaled dot-product</td><td>所有配對做 softmax</td><td>O(n²)</td><td>到處都是（基礎）</td></tr>
+          <tr><td>Multi-head</td><td>平行的子空間</td><td>O(n²)</td><td>每個 Transformer</td></tr>
+          <tr><td>Cross-attention</td><td>Q 與 K/V 來源不同</td><td>O(n·m)</td><td>DETR、StreamPETR 解碼器</td></tr>
+          <tr><td>Deformable</td><td>取樣 K 個點</td><td>O(n·K)</td><td><strong>BEVFormer、StreamPETR</strong></td></tr>
+          <tr><td>視窗式（Swin）</td><td>局部視窗</td><td>O(n·w)</td><td>視覺骨幹網路</td></tr>
+          <tr><td>FlashAttention</td><td>分塊的精確 softmax</td><td>時間 O(n²)，記憶體 O(n)</td><td>快速訓練 / 推論</td></tr>
+        </tbody>
+      </table>
+      </div>
 
+      <div class="lang-en">
       <div class="page-nav">
         <a href="transformer.html"><span>← Previous</span> 1 · Transformer Architecture</a>
         <a class="next" href="bevformer.html"><span>Next →</span> 3 · BEVFormer</a>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <div class="page-nav">
+        <a href="transformer.html"><span>← 上一頁</span> 1 · Transformer 架構</a>
+        <a class="next" href="bevformer.html"><span>下一頁 →</span> 3 · BEVFormer</a>
+      </div>
       </div>
     </article>
   </main>

@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="title-zh" content="注意力圖譜 · 從 Transformer 到 3D 感知" />
+  <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
   <title>Attention Atlas · Transformers to 3D Perception</title>
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" integrity="anonymous" crossorigin="anonymous" />
@@ -13,6 +15,7 @@
   <aside id="sidebar"></aside>
   <main>
     <article>
+      <div class="lang-en">
       <div class="hero">
         <div class="eyebrow">A visual learning path</div>
         <h1>Attention Atlas: <span class="gradient">From Transformers to 3D Perception</span></h1>
@@ -90,6 +93,83 @@
         <a href="depth-bev.html">LSS &amp; BEVDepth overview</a> and its comparison table.</p>
 
       <h2>How the ideas connect</h2>
+      </div>
+      <div class="lang-zh">
+      <div class="hero">
+        <div class="eyebrow">一條視覺化的學習路徑</div>
+        <h1>注意力圖譜：<span class="gradient">從 Transformer 到 3D 感知</span></h1>
+        <p class="lead">
+          一趟動手實作的導覽：從原始的 Transformer 出發，逐步建立注意力機制家族，最後深入兩個最先進的自駕車模型——
+          <strong>BEVFormer</strong> 與 <strong>StreamPETR</strong>——以及 <strong>LSS</strong> 與
+          <strong>BEVDepth</strong> 的深度式路線。每一章都結合直覺、數學、圖示與可執行的 PyTorch 程式碼。
+        </p>
+        <div class="pills" style="justify-content:center">
+          <span class="pill">Self-attention</span>
+          <span class="pill">Multi-head</span>
+          <span class="pill">Cross / Deformable attention</span>
+          <span class="pill">鳥瞰圖（BEV）</span>
+          <span class="pill">Object queries</span>
+          <span class="pill">時序建模</span>
+        </div>
+      </div>
+
+      <h2>你將學到什麼</h2>
+      <p>請依序閱讀各章——每一章都以前一章為基礎。讀完後，你將能閱讀現代感知論文，
+        並準確辨認出是哪個注意力區塊在發揮作用。</p>
+
+      <a class="path-card" href="transformer.html">
+        <span class="num">1</span>
+        <div>
+          <h3>Transformer 架構</h3>
+          <p>Token、嵌入、位置編碼、encoder–decoder 堆疊、殘差、layer norm 與前饋網路。
+             其他一切所依附的骨架。</p>
+        </div>
+      </a>
+      <a class="path-card" href="attention.html">
+        <span class="num">2</span>
+        <div>
+          <h3>放大檢視注意力機制</h3>
+          <p>Scaled dot-product → multi-head → self 與 cross → masked → 以及讓視覺與 3D 變得可行的
+             高效變體（deformable、windowed、linear、flash）。</p>
+        </div>
+      </a>
+      <a class="path-card" href="bevformer.html">
+        <span class="num">3</span>
+        <div>
+          <h3>BEVFormer</h3>
+          <p>網格狀的 BEV queries、跨相機的 spatial cross-attention，以及融合歷史資訊的
+             temporal self-attention——一個用於 BEV 平面的時空 Transformer。</p>
+        </div>
+      </a>
+      <a class="path-card" href="streampetr.html">
+        <span class="num">4</span>
+        <div>
+          <h3>StreamPETR</h3>
+          <p>以物體為中心的時序建模：由 object queries 組成的記憶佇列、傳遞 Transformer，
+             以及運動感知層正規化，實現高效的串流偵測。</p>
+        </div>
+      </a>
+      <a class="path-card" href="lss.html">
+        <span class="num">5</span>
+        <div>
+          <h3>Lift-Splat-Shoot (LSS)</h3>
+          <p>BEVFormer 之外的深度式路線：為每個像素預測深度分佈，把特徵提升到 3D 視錐，
+             再投射到 BEV 網格上。附互動式 Lift 探索器、6 相機 Splat 模擬器與 cumsum 逐步演示。</p>
+        </div>
+      </a>
+      <a class="path-card" href="bevdepth.html">
+        <span class="num">6</span>
+        <div>
+          <h3>BEVDepth</h3>
+          <p>為什麼 LSS 的深度大多是錯的，以及解法：LiDAR 深度監督、相機感知 DepthNet
+             與 CUDA 體素池化。附互動式深度標籤建構器與自我測驗 Q&amp;A。</p>
+        </div>
+      </a>
+      <p style="margin-top:.4em">第一次接觸深度式 BEV？從
+        <a href="depth-bev.html">LSS 與 BEVDepth 總覽</a>及其比較表開始。</p>
+
+      <h2>概念之間的關聯</h2>
+      </div>
       <figure>
         <svg viewBox="0 0 760 250" role="img" aria-label="Concept map from attention to BEVFormer and StreamPETR">
           <!-- core -->
@@ -121,9 +201,10 @@
           <path class="dgm-line" d="M240 205 L290 205" stroke-dasharray="4 3"/>
           <path class="dgm-line" d="M470 205 L520 205" stroke-dasharray="4 3"/>
         </svg>
-        <figcaption>One idea — attention — specialises into the building blocks of modern 3D perception.</figcaption>
+        <figcaption><span class="lang-en">One idea — attention — specialises into the building blocks of modern 3D perception.</span><span class="lang-zh">一個概念——注意力——專精化成現代 3D 感知的各個基礎模組。</span></figcaption>
       </figure>
 
+      <div class="lang-en">
       <div class="callout tip">
         <span class="tag">How to use this site</span>
         Code blocks are real PyTorch you can paste into a notebook (they use only <code>torch</code>).
@@ -133,6 +214,19 @@
       <div class="page-nav">
         <span></span>
         <a class="next" href="transformer.html"><span>Next →</span> 1 · The Transformer Architecture</a>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <div class="callout tip">
+        <span class="tag">如何使用本網站</span>
+        程式碼區塊都是可以直接貼進 notebook 的真實 PyTorch（只用到 <code>torch</code>）。
+        數學以 KaTeX 呈現；圖示是內嵌 SVG，離線也能顯示。可以用側邊欄快速跳轉，右上角可切換 EN / 中文。
+      </div>
+
+      <div class="page-nav">
+        <span></span>
+        <a class="next" href="transformer.html"><span>下一頁 →</span> 1 · Transformer 架構</a>
+      </div>
       </div>
     </article>
   </main>

@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="title-zh" content="資源與詞彙表 · 注意力圖譜" />
+  <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
   <title>Resources &amp; Glossary · Attention Atlas</title>
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
@@ -13,6 +15,7 @@
   <aside id="sidebar"></aside>
   <main>
     <article>
+      <div class="lang-en">
       <div class="eyebrow">Appendix</div>
       <h1>Resources &amp; Glossary</h1>
       <p class="lead">Papers to read next, and a quick-reference for the jargon used throughout this site.</p>
@@ -46,7 +49,44 @@
            <a href="https://github.com/exiawsh/StreamPETR">code</a><br>
         Object-centric temporal modeling. (Local copy: <a href="StreamPETR.pdf">StreamPETR.pdf</a>)</p>
       </div>
+      </div>
+      <div class="lang-zh">
+      <div class="eyebrow">附錄</div>
+      <h1>資源與詞彙表</h1>
+      <p class="lead">接下來值得閱讀的論文，以及本網站所用術語的速查表。</p>
 
+      <h2>主要論文</h2>
+      <div class="card">
+        <h3>Attention Is All You Need</h3>
+        <p>Vaswani 等人，2017 · <a href="https://arxiv.org/abs/1706.03762">arXiv:1706.03762</a><br>
+        原始的 Transformer。</p>
+      </div>
+      <div class="card">
+        <h3>Deformable DETR</h3>
+        <p>Zhu 等人，2020 · <a href="https://arxiv.org/abs/2010.04159">arXiv:2010.04159</a><br>
+        用於偵測的 deformable attention + object queries——BEVFormer 與 StreamPETR 沿用的機制。</p>
+      </div>
+      <div class="card">
+        <h3>DETR3D 與 PETR</h3>
+        <p>Wang 等人，2021（<a href="https://arxiv.org/abs/2110.06922">DETR3D</a>）·
+           Liu 等人，2022（<a href="https://arxiv.org/abs/2203.05625">PETR</a>）<br>
+        稀疏 3D object queries 與 3D 位置嵌入——StreamPETR 的基礎。</p>
+      </div>
+      <div class="card">
+        <h3>BEVFormer</h3>
+        <p>Li 等人，2022 · <a href="https://arxiv.org/abs/2203.17270">arXiv:2203.17270</a> ·
+           <a href="https://github.com/fundamentalvision/BEVFormer">程式碼</a><br>
+        用於 BEV 的時空 Transformer。（本地副本：<a href="BEV%20former.pdf">BEV former.pdf</a>）</p>
+      </div>
+      <div class="card">
+        <h3>StreamPETR</h3>
+        <p>Wang 等人，2023 · <a href="https://arxiv.org/abs/2303.11926">arXiv:2303.11926</a> ·
+           <a href="https://github.com/exiawsh/StreamPETR">程式碼</a><br>
+        以物體為中心的時序建模。（本地副本：<a href="StreamPETR.pdf">StreamPETR.pdf</a>）</p>
+      </div>
+      </div>
+
+      <div class="lang-en">
       <h2>Glossary</h2>
       <table>
         <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
@@ -80,6 +120,43 @@
       <div class="page-nav">
         <a href="bevdepth.html"><span>← Previous</span> 6 · BEVDepth</a>
         <a class="next" href="index.html"><span>Back to →</span> Home / Overview</a>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <h2>詞彙表</h2>
+      <table>
+        <thead><tr><th>術語</th><th>意義</th></tr></thead>
+        <tbody>
+          <tr><td>Q / K / V</td><td>Query、Key、Value——每個 token 為了注意力而產生的三種學習投影。</td></tr>
+          <tr><td>d_model</td><td>模型的嵌入 / 特徵寬度。</td></tr>
+          <tr><td>Multi-head</td><td>在多個子空間中平行執行數個注意力運算。</td></tr>
+          <tr><td>Self / Cross attention</td><td>Q、K、V 來自同一個序列 / 來自不同的序列。</td></tr>
+          <tr><td>Deformable attention</td><td>只注意參考點周圍少數幾個學習而來的取樣點，而非所有 keys。O(n·K)。</td></tr>
+          <tr><td>Object query</td><td>一個學習去偵測單一物體的可學習向量（DETR 家族）。</td></tr>
+          <tr><td>BEV</td><td>鳥瞰圖（Bird's-Eye-View）——自車周圍由上往下看的 2D 平面。</td></tr>
+          <tr><td>BEV query</td><td>BEV 網格中某個單元的可學習特徵（BEVFormer）。</td></tr>
+          <tr><td>參考點（Reference point）</td><td>query 在取樣前所錨定的 2D/3D 位置。</td></tr>
+          <tr><td>Spatial cross-attention</td><td>BEV queries 從它們投影到的相機視角中拉取特徵。</td></tr>
+          <tr><td>Temporal self-attention</td><td>BEV queries 注意前一幀（已對齊）的 BEV。</td></tr>
+          <tr><td>自車運動對齊</td><td>對過去的特徵做變形，讓靜止的世界點保持在同一個座標。</td></tr>
+          <tr><td>記憶佇列（Memory queue）</td><td>儲存過去 object queries 的 FIFO 緩衝區（StreamPETR），是時序資訊的載體。</td></tr>
+          <tr><td>MLN</td><td>運動感知層正規化（Motion-aware Layer Normalization）——由運動屬性驅動的條件式 LN。</td></tr>
+          <tr><td>3D PE</td><td>3D 位置嵌入（PETR）——把每個像素的 3D 射線編碼進特徵中。</td></tr>
+          <tr><td>NDS</td><td>nuScenes 偵測分數（nuScenes Detection Score）——該基準的綜合偵測指標。</td></tr>
+          <tr><td>FlashAttention</td><td>以分塊計算的精確注意力，可節省記憶體；現代 PyTorch 的預設做法。</td></tr>
+        </tbody>
+      </table>
+
+      <h2>建議閱讀順序</h2>
+      <ol>
+        <li>Transformer → 2. 注意力（特別是 deformable）→ 3. Deformable DETR → 4. DETR3D / PETR →
+            5. BEVFormer → 6. StreamPETR。</li>
+      </ol>
+
+      <div class="page-nav">
+        <a href="bevdepth.html"><span>← 上一頁</span> 6 · BEVDepth</a>
+        <a class="next" href="index.html"><span>回到 →</span> 首頁 / 總覽</a>
+      </div>
       </div>
     </article>
   </main>

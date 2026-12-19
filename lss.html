@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="title-zh" content="5 · Lift-Splat-Shoot · 注意力圖譜" />
+  <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
   <title>5 · Lift-Splat-Shoot · Attention Atlas</title>
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
@@ -13,6 +15,7 @@
   <aside id="sidebar"></aside>
   <main>
     <article>
+      <div class="lang-en">
       <div class="eyebrow">Chapter 5 · Depth-based view transform</div>
       <h1>Lift, Splat, Shoot</h1>
       <p class="lead">
@@ -41,8 +44,42 @@
         <div class="card"><h3>LSS</h3><p>Predict a <em>distribution</em> over depth and put the feature at every depth,
           weighted by probability. It's differentiable end to end and stays robust when depth is ambiguous.</p></div>
       </div>
+      </div>
+      <div class="lang-zh">
+      <div class="eyebrow">第 5 章 · 深度式視角轉換</div>
+      <h1>Lift, Splat, Shoot</h1>
+      <p class="lead">
+        <em>「Lift, Splat, Shoot: Encoding Images from Arbitrary Camera Rigs by Implicitly Unprojecting to 3D」</em>
+        （Philion &amp; Fidler，NVIDIA，ECCV 2020）。LSS 為每個像素預測一個<strong>深度分佈</strong>，把特徵提升到 3D 視錐中，
+        再投射到 BEV 網格上，藉此從任意數量的相機建立出單一張鳥瞰圖（BEV）特徵圖。
+      </p>
+      <div class="pills">
+        <span class="pill">類別式深度</span>
+        <span class="pill">外積</span>
+        <span class="pill">柱體 sum-pooling</span>
+        <span class="pill">Cumsum 技巧</span>
+        <span class="pill">端到端規劃</span>
+      </div>
 
+      <h2>問題所在</h2>
+      <p>每台相機提供的是一張 2D 透視影像，而規劃與偵測需要的是<strong>自車座標系</strong>下的單一俯視地圖。
+        從前者到後者需要深度，但單張影像並不包含深度。幾種簡單的替代方案各有破綻：</p>
+      <div class="grid">
+        <div class="card"><h3>IPM（單應性轉換）</h3><p>假設所有東西都位於平坦的地面上。車輛、桿子
+          與坡道會被拉成長長的條紋。</p></div>
+        <div class="card"><h3>Pseudo-LiDAR</h3><p>為每個像素回歸單一深度，再跑 LiDAR 偵測器。只要一個深度錯了，
+          特徵就會被放到錯誤的位置，而且整個流程不是端到端的。</p></div>
+        <div class="card"><h3>LSS</h3><p>預測深度的<em>分佈</em>，並依機率權重把特徵放在每一個深度上。
+          整個流程端到端可微分，在深度模糊時依然穩健。</p></div>
+      </div>
+      </div>
+
+      <div class="lang-en">
       <h2>Pipeline at a glance</h2>
+      </div>
+      <div class="lang-zh">
+      <h2>流程一覽</h2>
+      </div>
       <figure>
         <svg viewBox="0 0 760 250" role="img" aria-label="LSS pipeline">
           <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9aa7b4"/></marker></defs>
@@ -80,9 +117,10 @@
           <rect class="dgm-accent3" x="692" y="155" width="62" height="40" rx="8"/>
           <text class="dgm-text-sm" x="723" y="179" text-anchor="middle">SHOOT</text>
         </svg>
-        <figcaption>Everything is differentiable, so the depth head is trained only by the downstream BEV loss.</figcaption>
+        <figcaption><span class="lang-en">Everything is differentiable, so the depth head is trained only by the downstream BEV loss.</span><span class="lang-zh">所有步驟都可微分，因此深度頭完全只由下游的 BEV 損失來訓練。</span></figcaption>
       </figure>
 
+      <div class="lang-en">
       <h2>Step 1 · Lift: a depth distribution for every pixel</h2>
       <p>The image is downsampled 16× (128×352 input → 8×22 features). For each feature pixel the network outputs
         two things: a <strong>context vector</strong> \(\mathbf{c}\in\mathbb{R}^{C}\) (C = 64) and logits over
@@ -92,19 +130,32 @@
       <p>Each camera therefore becomes a <strong>frustum point cloud</strong> of D×H×W points, each carrying a C-dim
         feature. When the network is confident, \(\alpha\) is close to one-hot and this reduces to pseudo-LiDAR.
         When it's unsure, it spreads the feature along the ray.</p>
-
-      <div class="demo" id="lift-demo">
-        <div class="demo-head"><h4>Lift explorer: one pixel, one ray</h4><span class="badge">Interactive</span></div>
-        <canvas id="liftCanvas"></canvas>
-        <div class="controls">
-          <label>Predicted depth μ <input type="range" id="liftMu" min="4" max="45" step="0.5" value="18"><output id="liftMuOut"></output></label>
-          <label>Uncertainty σ <input type="range" id="liftSig" min="0.4" max="14" step="0.1" value="3"><output id="liftSigOut"></output></label>
-          <label class="chk"><input type="checkbox" id="liftBimodal"> Ambiguous (two peaks)</label>
-        </div>
-        <div class="readout">Entropy: <b id="liftEnt"></b> nats (max ln 41 = 3.71) · peak α = <b id="liftPeak"></b></div>
-        <div class="legend"><span><i style="background:#7ee7c7"></i>α<sub>d</sub> depth probability</span><span><i style="background:linear-gradient(90deg,#283c82,#5ac8aa,#e6e66e)"></i>outer product α<sub>d</sub>·c<sub>k</sub> (rows = depth, cols = 8 of the C channels)</span></div>
+      </div>
+      <div class="lang-zh">
+      <h2>步驟 1 · Lift：為每個像素建立深度分佈</h2>
+      <p>影像先被降採樣 16 倍（128×352 輸入 → 8×22 特徵）。網路對每個特徵像素輸出兩樣東西：
+        一個<strong>上下文向量</strong> \(\mathbf{c}\in\mathbb{R}^{C}\)（C = 64），以及
+        <strong>D 個離散深度區間</strong>上的 logits（4 m 到 45 m、間隔 1 m，因此 D = 41）。softmax 得到
+        \(\alpha\in\Delta^{D-1}\)，放在深度區間 \(d\) 的特徵就是外積：</p>
+      \[ \mathbf{c}_d = \alpha_d\,\mathbf{c}, \qquad d = 1,\dots,D \]
+      <p>因此每台相機都會變成一個由 D×H×W 個點組成的<strong>視錐點雲</strong>，每個點帶有 C 維特徵。
+        當網路很有把握時，\(\alpha\) 接近 one-hot，這就退化成 pseudo-LiDAR；
+        當它不確定時，特徵就會沿著射線散佈開來。</p>
       </div>
 
+      <div class="demo" id="lift-demo">
+        <div class="demo-head"><h4><span class="lang-en">Lift explorer: one pixel, one ray</span><span class="lang-zh">Lift 探索器：一個像素、一條射線</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <canvas id="liftCanvas"></canvas>
+        <div class="controls">
+          <label><span class="lang-en">Predicted depth μ</span><span class="lang-zh">預測深度 μ</span> <input type="range" id="liftMu" min="4" max="45" step="0.5" value="18"><output id="liftMuOut"></output></label>
+          <label><span class="lang-en">Uncertainty σ</span><span class="lang-zh">不確定性 σ</span> <input type="range" id="liftSig" min="0.4" max="14" step="0.1" value="3"><output id="liftSigOut"></output></label>
+          <label class="chk"><input type="checkbox" id="liftBimodal"> <span class="lang-en">Ambiguous (two peaks)</span><span class="lang-zh">模糊（雙峰）</span></label>
+        </div>
+        <div class="readout"><span class="lang-en">Entropy:</span><span class="lang-zh">熵：</span> <b id="liftEnt"></b> nats <span class="lang-en">(max ln 41 = 3.71) · peak α =</span><span class="lang-zh">（最大值 ln 41 = 3.71）· 峰值 α =</span> <b id="liftPeak"></b></div>
+        <div class="legend"><span><i style="background:#7ee7c7"></i>α<sub>d</sub> <span class="lang-en">depth probability</span><span class="lang-zh">深度機率</span></span><span><i style="background:linear-gradient(90deg,#283c82,#5ac8aa,#e6e66e)"></i><span class="lang-en">outer product α<sub>d</sub>·c<sub>k</sub> (rows = depth, cols = 8 of the C channels)</span><span class="lang-zh">外積 α<sub>d</sub>·c<sub>k</sub>（列 = 深度，欄 = C 個通道中的 8 個）</span></span></div>
+      </div>
+
+      <div class="lang-en">
       <h2>Step 2 · Splat: frustum → BEV pillars</h2>
       <p>Every frustum point \((u, v, d)\) is mapped into the ego frame with the camera intrinsics \(K\) and
         extrinsics \((R, \mathbf{t})\):</p>
@@ -113,37 +164,67 @@
         (a cell with unbounded height) under it, and all features in a pillar are <strong>summed</strong>. Because
         every camera writes into the same ego-frame grid, the model works for any rig and naturally fuses
         overlapping views. The result is a C×200×200 tensor, which a ResNet-style BEV encoder then processes.</p>
+      </div>
+      <div class="lang-zh">
+      <h2>步驟 2 · Splat：視錐 → BEV 柱體</h2>
+      <p>每個視錐點 \((u, v, d)\) 都透過相機內參 \(K\) 與外參 \((R, \mathbf{t})\) 映射到自車座標系：</p>
+      \[ \mathbf{p}_{\text{ego}} = R\,K^{-1}\begin{bmatrix} u\,d \\ v\,d \\ d \end{bmatrix} + \mathbf{t} \]
+      <p>BEV 平面是一個 0.5 m 解析度（±50 m）的 200×200 網格。每個點會落入其下方的<strong>柱體</strong>
+        （高度不設限的單元），同一柱體內的所有特徵會被<strong>加總</strong>。由於每台相機都寫入同一個自車座標網格，
+        模型適用於任何相機配置，也能自然地融合重疊的視角。結果是一個 C×200×200 的張量，
+        接著交給 ResNet 風格的 BEV 編碼器處理。</p>
+      </div>
 
       <div class="demo" id="splat-demo">
-        <div class="demo-head"><h4>Splat simulator: 6 cameras → one BEV map</h4><span class="badge">Interactive</span></div>
+        <div class="demo-head"><h4><span class="lang-en">Splat simulator: 6 cameras → one BEV map</span><span class="lang-zh">Splat 模擬器：6 台相機 → 一張 BEV 地圖</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
         <canvas id="splatCanvas"></canvas>
         <div class="controls">
-          <label>Depth uncertainty σ <input type="range" id="splatSig" min="0.3" max="10" step="0.1" value="4"><output id="splatSigOut"></output></label>
-          <label class="chk"><input type="checkbox" id="splatRays"> show rays</label>
-          <label class="chk"><input type="checkbox" id="splatGT" checked> show true objects</label>
+          <label><span class="lang-en">Depth uncertainty σ</span><span class="lang-zh">深度不確定性 σ</span> <input type="range" id="splatSig" min="0.3" max="10" step="0.1" value="4"><output id="splatSigOut"></output></label>
+          <label class="chk"><input type="checkbox" id="splatRays"> <span class="lang-en">show rays</span><span class="lang-zh">顯示射線</span></label>
+          <label class="chk"><input type="checkbox" id="splatGT" checked> <span class="lang-en">show true objects</span><span class="lang-zh">顯示真實物體</span></label>
         </div>
         <div class="controls" id="camToggles"></div>
+        <div class="lang-en">
         <div class="readout">Each camera casts one ray per feature column. A ray that hits an object puts its feature
           along the ray according to α ~ N(true depth, σ). Rays that see only background spread weakly over all depths.
           Raise σ to see the <b>smearing along rays</b> that BEVDepth later fixes.</div>
+        </div>
+        <div class="lang-zh">
+        <div class="readout">每台相機對每個特徵欄位投射一條射線。射中物體的射線會依
+          α ~ N(真實深度, σ) 把特徵沿射線放置；只看到背景的射線則會微弱地散佈在所有深度上。
+          調高 σ，就能看到 BEVDepth 後來修正的<b>沿射線抹開</b>現象。</div>
+        </div>
       </div>
 
+      <div class="lang-en">
       <h3>The cumsum trick (efficient sum-pooling)</h3>
       <p>Sum-pooling hundreds of thousands of points per sample into 40k pillars is slow with a naive scatter. LSS
         sorts points by pillar id and takes a cumulative sum over the sorted list. Each pillar's sum is then the
         difference of the cumsum at its last point and the last point of the previous pillar. The backward pass
         is analytic as well, which the authors call <em>QuickCumsum</em>.</p>
+      </div>
+      <div class="lang-zh">
+      <h3>Cumsum 技巧（高效的 sum-pooling）</h3>
+      <p>每個樣本要把數十萬個點 sum-pool 到 4 萬個柱體中，用單純的 scatter 會很慢。LSS 依柱體 id 對點排序，
+        再對排序後的列表取累積和。這樣每個柱體的總和，就是它最後一個點的累積和減去前一個柱體最後一個點的累積和。
+        反向傳播也有解析解，作者稱之為 <em>QuickCumsum</em>。</p>
+      </div>
       <div class="demo" id="cumsum-demo">
-        <div class="demo-head"><h4>Step through the cumsum trick</h4><span class="badge">Interactive</span></div>
+        <div class="demo-head"><h4><span class="lang-en">Step through the cumsum trick</span><span class="lang-zh">逐步演示 cumsum 技巧</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
         <div id="cumsumTbl"></div>
         <div class="controls">
-          <button class="btn" id="csPrev">← Back</button>
-          <button class="btn" id="csNext">Next step →</button>
+          <button class="btn" id="csPrev"><span class="lang-en">← Back</span><span class="lang-zh">← 上一步</span></button>
+          <button class="btn" id="csNext"><span class="lang-en">Next step →</span><span class="lang-zh">下一步 →</span></button>
           <span class="readout" id="csMsg"></span>
         </div>
       </div>
 
+      <div class="lang-en">
       <div class="code-label">PyTorch · lift + cumsum splat (minimal)</div>
+      </div>
+      <div class="lang-zh">
+      <div class="code-label">PyTorch · lift + cumsum splat（最小實作）</div>
+      </div>
 <pre><code class="language-python">import torch
 
 def lift(feat, D=41, C=64):
@@ -162,12 +243,21 @@ def cumsum_pool(x, ranks):
     return x, ranks                                  # scatter into BEV grid by ranks
 </code></pre>
 
+      <div class="lang-en">
       <h2>Step 3 · Shoot: planning as classification over trajectories</h2>
       <p>For motion planning, LSS predicts a <strong>cost map</strong> in BEV and scores a fixed set of K template
         trajectories (clustered from expert driving). The cost of a trajectory is the sum of the cost map at the
         points it visits, and a softmax over the K negative costs turns planning into classification. Training
         uses a cross-entropy loss against the template closest to the expert's actual path. The planner can be
         trained end to end without any hand-designed cost function.</p>
+      </div>
+      <div class="lang-zh">
+      <h2>步驟 3 · Shoot：把規劃當成對軌跡的分類</h2>
+      <p>在運動規劃上，LSS 在 BEV 中預測一張<strong>成本地圖</strong>，並對一組固定的 K 條模板軌跡
+        （由專家駕駛資料分群而來）評分。一條軌跡的成本是它經過各點的成本地圖總和，
+        再對 K 個負成本取 softmax，就把規劃變成了分類問題。訓練時以最接近專家實際路徑的模板為目標，
+        使用 cross-entropy 損失。規劃器可以端到端訓練，不需要任何手工設計的成本函數。</p>
+      </div>
       \[ p(\tau_i \mid o) = \frac{\exp\!\big(-\sum_{x\in\tau_i} c_o(x)\big)}{\sum_{j=1}^{K}\exp\!\big(-\sum_{x\in\tau_j} c_o(x)\big)} \]
       <figure>
         <svg viewBox="0 0 520 220" role="img" aria-label="Shoot: template trajectories over a cost map">
@@ -184,9 +274,10 @@ def cumsum_pool(x, ranks):
           <path d="M45 115 l18 10 l-18 10 z" fill="#6ea8fe"/>
           <text class="dgm-text-sm" x="465" y="120" fill="#7ee7c7">best τ</text>
         </svg>
-        <figcaption>"Shooting" K template trajectories into the learned BEV cost map and picking the cheapest one.</figcaption>
+        <figcaption><span class="lang-en">"Shooting" K template trajectories into the learned BEV cost map and picking the cheapest one.</span><span class="lang-zh">把 K 條模板軌跡「射（shoot）」進學到的 BEV 成本地圖中，挑出成本最低的那條。</span></figcaption>
       </figure>
 
+      <div class="lang-en">
       <h2>Training setup and results</h2>
       <table>
         <tr><th>Item</th><th>Setting</th></tr>
@@ -215,10 +306,48 @@ def cumsum_pool(x, ranks):
         <li><strong>Camera-agnostic depth head</strong>: the same pixel size means different depths for different focal lengths, but the depth net never sees K.</li>
         <li><strong>Single frame</strong>: no temporal cues for depth or velocity.</li>
       </ul>
+      </div>
+      <div class="lang-zh">
+      <h2>訓練設定與結果</h2>
+      <table>
+        <tr><th>項目</th><th>設定</th></tr>
+        <tr><td>資料集</td><td>nuScenes、Lyft Level 5</td></tr>
+        <tr><td>骨幹網路</td><td>EfficientNet-B0（ImageNet 預訓練）</td></tr>
+        <tr><td>輸入 / 特徵</td><td>128×352 → 8×22（stride 16），C = 64</td></tr>
+        <tr><td>深度區間</td><td>4–45 m，間隔 1 m（D = 41）</td></tr>
+        <tr><td>BEV 網格</td><td>200×200，0.5 m 單元，±50 m</td></tr>
+        <tr><td>任務</td><td>BEV 分割（車輛、可行駛區域、車道）+ 規劃</td></tr>
+        <tr><td>損失</td><td>BEV 遮罩上的 binary cross-entropy；<em>沒有深度損失</em></td></tr>
+      </table>
+      <p>LSS 在 BEV 分割上勝過 IPM 與逐相機的基準方法。由於它從不假設固定的相機配置，
+        在測試時拿掉部分相機也能平穩地降級，並且能泛化到訓練時沒看過的相機配置。</p>
 
+      <h2>限制（也是 BEVDepth 的動機）</h2>
+      <div class="callout warn">
+        <span class="tag">從來沒有人告訴深度什麼才是對的</span>
+        深度頭只透過 BEV 損失接受監督，因此 \(\alpha\) 往往很平坦或是錯的。平坦的
+        \(\alpha\) 會把特徵沿射線抹開，在 splat 模擬器中把 σ 調高就能看到。這對粗略的分割還算可以，
+        但 3D 偵測需要準確的邊界框中心。BEVDet（2021）在 LSS 之上加了偵測頭，
+        BEVDepth（2022）隨後指出學到的深度才是瓶頸。
+      </div>
+      <ul>
+        <li><strong>記憶體</strong>：每台相機一個 D×H×W×C 的視錐非常大，限制了解析度與 D。</li>
+        <li><strong>與相機無關的深度頭</strong>：同樣的像素大小在不同焦距下代表不同的深度，但深度網路從未看到 K。</li>
+        <li><strong>單幀</strong>：沒有可用於深度或速度的時間線索。</li>
+      </ul>
+      </div>
+
+      <div class="lang-en">
       <div class="page-nav">
         <a href="depth-bev.html"><span>← Previous</span> Depth-based BEV overview</a>
         <a class="next" href="bevdepth.html"><span>Next →</span> 6 · BEVDepth</a>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <div class="page-nav">
+        <a href="depth-bev.html"><span>← 上一頁</span> 深度式 BEV 總覽</a>
+        <a class="next" href="bevdepth.html"><span>下一頁 →</span> 6 · BEVDepth</a>
+      </div>
       </div>
     </article>
   </main>

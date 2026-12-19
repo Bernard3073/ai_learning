@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="title-zh" content="6 · BEVDepth · 注意力圖譜" />
+  <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
   <title>6 · BEVDepth · Attention Atlas</title>
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
@@ -13,6 +15,7 @@
   <aside id="sidebar"></aside>
   <main>
     <article>
+      <div class="lang-en">
       <div class="eyebrow">Chapter 6 · Reliable depth</div>
       <h1>BEVDepth</h1>
       <p class="lead">
@@ -42,20 +45,62 @@
         <div class="card"><h3>Imprecise BEV semantics</h3><p>Smeared depth blurs object features along camera rays,
           so the BEV map loses the object's semantics.</p></div>
       </div>
-
-      <div class="demo">
-        <div class="demo-head"><h4>Implicit vs supervised depth along one ray</h4><span class="badge">Interactive</span></div>
-        <canvas id="cmpCanvas"></canvas>
-        <div class="controls">
-          <label>True depth <input type="range" id="cmpZ" min="4" max="55" step="0.5" value="22"><output id="cmpZOut"></output></label>
-          <button class="btn on" id="cmpImp">Implicit (LSS / BEVDet)</button>
-          <button class="btn on" id="cmpExp">Supervised (BEVDepth)</button>
-        </div>
-        <div class="readout">A schematic illustration rather than real network output. The implicit distribution is broad
-          and can peak in the wrong place. The supervised distribution is trained toward the one-hot LiDAR bin.</div>
+      </div>
+      <div class="lang-zh">
+      <div class="eyebrow">第 6 章 · 可靠的深度</div>
+      <h1>BEVDepth</h1>
+      <p class="lead">
+        <em>「BEVDepth: Acquisition of Reliable Depth for Multi-view 3D Object Detection」</em>（Li 等人，曠視 Megvii，
+        AAAI 2023）。BEVDepth 保留 LSS 的 lift-splat 流程，但追問：為什麼學到的深度這麼差？接著以
+        <strong>顯式的 LiDAR 監督</strong>、<strong>相機感知</strong>的深度網路，以及<strong>深度精修</strong>模組來修正深度，
+        並加入快速的 CUDA 體素池化與多幀融合。
+      </p>
+      <div class="pills">
+        <span class="pill">LSS / BEVDet 脈絡</span>
+        <span class="pill">LiDAR 深度監督</span>
+        <span class="pill">相機感知 DepthNet</span>
+        <span class="pill">高效體素池化</span>
+        <span class="pill">nuScenes test 60.9% NDS</span>
       </div>
 
+      <h2>動機：LSS 類偵測器的深度幾乎沒學到</h2>
+      <p>BEVDet 把 LSS 應用到 3D 偵測上，而它的深度只透過偵測損失來訓練。BEVDepth 的作者拿這個深度與
+        LiDAR 比對，發現品質很差。他們還發現，即使把學到的深度換成弱得多的替代品，偵測效果依然相當不錯。
+        他們的診斷分成三點：</p>
+      <div class="grid">
+        <div class="card"><h3>不準確</h3><p>隱式深度充滿雜訊，只是大致正確。特徵落入錯誤的 BEV 單元，
+          導致邊界框定位不佳。</p></div>
+        <div class="card"><h3>過擬合</h3><p>沒有直接的深度訊號，深度頭會對少數影像區域過擬合，
+          泛化能力很差。</p></div>
+        <div class="card"><h3>BEV 語意不精確</h3><p>被抹開的深度會沿著相機射線模糊物體特徵，
+          使 BEV 地圖失去物體的語意。</p></div>
+      </div>
+      </div>
+
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Implicit vs supervised depth along one ray</span><span class="lang-zh">單一射線上的隱式深度與有監督深度</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <canvas id="cmpCanvas"></canvas>
+        <div class="controls">
+          <label><span class="lang-en">True depth</span><span class="lang-zh">真實深度</span> <input type="range" id="cmpZ" min="4" max="55" step="0.5" value="22"><output id="cmpZOut"></output></label>
+          <button class="btn on" id="cmpImp"><span class="lang-en">Implicit (LSS / BEVDet)</span><span class="lang-zh">隱式（LSS / BEVDet）</span></button>
+          <button class="btn on" id="cmpExp"><span class="lang-en">Supervised (BEVDepth)</span><span class="lang-zh">有監督（BEVDepth）</span></button>
+        </div>
+        <div class="lang-en">
+        <div class="readout">A schematic illustration rather than real network output. The implicit distribution is broad
+          and can peak in the wrong place. The supervised distribution is trained toward the one-hot LiDAR bin.</div>
+        </div>
+        <div class="lang-zh">
+        <div class="readout">這是示意圖，而非真實的網路輸出。隱式分佈很寬，峰值可能出現在錯誤的位置；
+          有監督的分佈則被訓練成朝向 one-hot 的 LiDAR 區間。</div>
+        </div>
+      </div>
+
+      <div class="lang-en">
       <h2>Architecture</h2>
+      </div>
+      <div class="lang-zh">
+      <h2>架構</h2>
+      </div>
       <figure>
         <svg viewBox="0 0 760 330" role="img" aria-label="BEVDepth architecture">
           <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9aa7b4"/></marker></defs>
@@ -103,10 +148,12 @@
           <text class="dgm-text-sm" x="717" y="180" text-anchor="middle">CenterPoint</text>
           <text class="dgm-text-sm" x="622" y="105" text-anchor="middle">CUDA, 1 thread/pt</text>
         </svg>
-        <figcaption>The LSS lift-splat skeleton with four upgrades: camera-aware Depth and Context nets, LiDAR depth
-          supervision (training only), depth refinement, and efficient voxel pooling. Multi-frame BEV features are concatenated.</figcaption>
+        <figcaption><span class="lang-en">The LSS lift-splat skeleton with four upgrades: camera-aware Depth and Context nets, LiDAR depth
+          supervision (training only), depth refinement, and efficient voxel pooling. Multi-frame BEV features are concatenated.</span><span class="lang-zh">LSS 的 lift-splat 骨架加上四項升級：相機感知的 Depth 與 Context 網路、LiDAR 深度
+          監督（僅訓練時）、深度精修，以及高效體素池化。多幀 BEV 特徵會被串接起來。</span></figcaption>
       </figure>
 
+      <div class="lang-en">
       <h2>① Explicit depth supervision</h2>
       <p>During training, the LiDAR points \(\mathbf{p}\) of the same sweep are projected into each camera. The
         ground truth is <strong>sparse</strong>: only pixels hit by a LiDAR point get a label.</p>
@@ -118,19 +165,33 @@
       \[ \mathcal{L}_{\text{depth}} = \frac{1}{|\mathcal{M}|}\sum_{(u,v)\in\mathcal{M}}\ \mathrm{BCE}\big(\alpha_{u,v},\ \mathrm{onehot}(D^{gt}_{u,v})\big),\qquad
          \mathcal{L} = \mathcal{L}_{\text{det}} + \lambda\,\mathcal{L}_{\text{depth}} \]
       <p>LiDAR is needed <strong>only during training</strong>. Inference is camera-only.</p>
-
-      <div class="demo">
-        <div class="demo-head"><h4>Building the depth target from LiDAR</h4><span class="badge">Interactive</span></div>
-        <canvas id="gtCanvas"></canvas>
-        <div class="controls">
-          <button class="btn on" data-mode="0">1 · Projected LiDAR points</button>
-          <button class="btn" data-mode="1">2 · Min-pool per 16×16 cell</button>
-          <button class="btn" data-mode="2">3 · Mask (cells with a label)</button>
-        </div>
-        <div class="readout" id="gtMsg">Click any feature cell in the image to see its one-hot target over the 112 depth bins.</div>
-        <div class="legend"><span><i style="background:linear-gradient(90deg,#e6e66e,#5ac8aa,#283c82)"></i>near → far</span><span><i style="background:#1b222c;border:1px dashed #9aa7b4"></i>no LiDAR point: excluded from depth loss</span></div>
+      </div>
+      <div class="lang-zh">
+      <h2>① 顯式深度監督</h2>
+      <p>訓練時，同一次掃描的 LiDAR 點 \(\mathbf{p}\) 會被投影到每台相機中。真值是<strong>稀疏的</strong>：
+        只有被 LiDAR 點打到的像素才有標籤。</p>
+      \[ \tilde{\mathbf{p}} = K\,(R\,\mathbf{p} + \mathbf{t}), \qquad (u, v, d) = \big(\tilde p_x/\tilde p_z,\ \tilde p_y/\tilde p_z,\ \tilde p_z\big) \]
+      <p>接著對每個 16×16 區塊做 <strong>min-pooling</strong>，把深度圖降到特徵解析度（stride 16），保留最近的可見表面。
+        每個深度再轉成 D = 112 個區間（2 m 到 58 m、間隔 0.5 m）上的 <strong>one-hot</strong> 標籤。
+        損失是 binary cross-entropy，只套用在有 LiDAR 點的單元上：</p>
+      \[ \mathcal{L}_{\text{depth}} = \frac{1}{|\mathcal{M}|}\sum_{(u,v)\in\mathcal{M}}\ \mathrm{BCE}\big(\alpha_{u,v},\ \mathrm{onehot}(D^{gt}_{u,v})\big),\qquad
+         \mathcal{L} = \mathcal{L}_{\text{det}} + \lambda\,\mathcal{L}_{\text{depth}} \]
+      <p>LiDAR <strong>只在訓練時</strong>需要，推論時只用相機。</p>
       </div>
 
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Building the depth target from LiDAR</span><span class="lang-zh">從 LiDAR 建構深度標籤</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <canvas id="gtCanvas"></canvas>
+        <div class="controls">
+          <button class="btn on" data-mode="0"><span class="lang-en">1 · Projected LiDAR points</span><span class="lang-zh">1 · 投影後的 LiDAR 點</span></button>
+          <button class="btn" data-mode="1"><span class="lang-en">2 · Min-pool per 16×16 cell</span><span class="lang-zh">2 · 每個 16×16 單元做 min-pool</span></button>
+          <button class="btn" data-mode="2"><span class="lang-en">3 · Mask (cells with a label)</span><span class="lang-zh">3 · 遮罩（有標籤的單元）</span></button>
+        </div>
+        <div class="readout" id="gtMsg"><span class="lang-en">Click any feature cell in the image to see its one-hot target over the 112 depth bins.</span><span class="lang-zh">點擊影像中任一個特徵單元，查看它在 112 個深度區間上的 one-hot 標籤。</span></div>
+        <div class="legend"><span><i style="background:linear-gradient(90deg,#e6e66e,#5ac8aa,#283c82)"></i><span class="lang-en">near → far</span><span class="lang-zh">近 → 遠</span></span><span><i style="background:#1b222c;border:1px dashed #9aa7b4"></i><span class="lang-en">no LiDAR point: excluded from depth loss</span><span class="lang-zh">沒有 LiDAR 點：不計入深度損失</span></span></div>
+      </div>
+
+      <div class="lang-en">
       <h2>② Camera-aware depth prediction</h2>
       <p>Depth from appearance depends on the camera. An object of height \(H\) at depth \(Z\) spans
         \(h = f H / Z\) pixels, so the same pixel size means different depths for cameras with different focal lengths.
@@ -143,24 +204,49 @@
           \(F' = F \odot \sigma\big(\mathrm{MLP}(\xi)\big)\). Separate SE blocks are used for the depth branch and the context branch.</li>
         <li>The depth branch also uses residual blocks, ASPP and a deformable conv to enlarge the receptive field.</li>
       </ul>
-
-      <div class="demo">
-        <div class="demo-head"><h4>Why the depth net needs to know f</h4><span class="badge">Interactive</span></div>
-        <canvas id="camCanvas"></canvas>
-        <div class="controls">
-          <label>Object depth Z <input type="range" id="camZ" min="5" max="50" step="0.5" value="20"><output id="camZOut"></output></label>
-          <label>Focal length f (test cam) <input type="range" id="camF" min="626" max="2406" step="10" value="1266"><output id="camFOut"></output></label>
-        </div>
-        <div class="readout">Pixel height of a 1.5 m pedestrian: <b id="camH"></b> px. A camera-agnostic depth net trained at
-          f = 1266 px would infer <b id="camZhat"></b> m, an error of <b id="camErr"></b>.</div>
+      </div>
+      <div class="lang-zh">
+      <h2>② 相機感知的深度預測</h2>
+      <p>從外觀推斷深度會受相機影響。高度為 \(H\)、深度為 \(Z\) 的物體會佔
+        \(h = f H / Z\) 個像素，因此同樣的像素大小，在不同焦距的相機上代表不同的深度。
+        nuScenes 混用了內參不同的相機，影像增強（縮放、裁切）也會改變等效的 \(f\)。
+        因此 BEVDepth 把<strong>相機參數</strong>送入深度網路：</p>
+      <ul>
+        <li>內參 \((f_x, f_y, c_x, c_y)\)、外參 \((R,\mathbf{t})\) 與增強矩陣被攤平，
+          經過 <strong>MLP</strong> 轉成一個逐通道的向量。</li>
+        <li>這個向量透過 <strong>Squeeze-and-Excitation</strong> 重新加權影像特徵：
+          \(F' = F \odot \sigma\big(\mathrm{MLP}(\xi)\big)\)。深度分支與上下文分支各自使用獨立的 SE 區塊。</li>
+        <li>深度分支還使用殘差區塊、ASPP 與 deformable conv 來擴大感受野。</li>
+      </ul>
       </div>
 
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Why the depth net needs to know f</span><span class="lang-zh">為什麼深度網路需要知道 f</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <canvas id="camCanvas"></canvas>
+        <div class="controls">
+          <label><span class="lang-en">Object depth Z</span><span class="lang-zh">物體深度 Z</span> <input type="range" id="camZ" min="5" max="50" step="0.5" value="20"><output id="camZOut"></output></label>
+          <label><span class="lang-en">Focal length f (test cam)</span><span class="lang-zh">焦距 f（測試相機）</span> <input type="range" id="camF" min="626" max="2406" step="10" value="1266"><output id="camFOut"></output></label>
+        </div>
+        <div class="readout"><span class="lang-en">Pixel height of a 1.5 m pedestrian:</span><span class="lang-zh">1.5 m 行人的像素高度：</span> <b id="camH"></b> px<span class="lang-en">. A camera-agnostic depth net trained at
+          f = 1266 px would infer</span><span class="lang-zh">。一個在 f = 1266 px 下訓練、與相機無關的深度網路會推斷為</span> <b id="camZhat"></b> m<span class="lang-en">, an error of</span><span class="lang-zh">，誤差為</span> <b id="camErr"></b><span class="lang-zh">。</span><span class="lang-en">.</span></div>
+      </div>
+
+      <div class="lang-en">
       <h2>③ Depth refinement module</h2>
       <p>Even supervised depth can be off by a few bins, and an object can be split across neighbouring rays. After
         the outer product, the frustum feature \(F^{3d}\in\mathbb{R}^{C\times D\times H\times W}\) is reshaped to
         \([C\cdot H,\ D,\ W]\), and a few <strong>3×3 convolutions are applied on the depth × width plane</strong>. A
         feature can then move to a neighbouring depth bin or a neighbouring column, which corrects small depth errors and
         aggregates features along the ray, before the tensor is reshaped back and splatted.</p>
+      </div>
+      <div class="lang-zh">
+      <h2>③ 深度精修模組</h2>
+      <p>即使有監督，深度仍可能偏差幾個區間，物體也可能被分散到相鄰的射線上。外積之後，
+        視錐特徵 \(F^{3d}\in\mathbb{R}^{C\times D\times H\times W}\) 被重塑為
+        \([C\cdot H,\ D,\ W]\)，再<strong>在深度 × 寬度平面上套用幾層 3×3 卷積</strong>。
+        如此一來，特徵就能移到相鄰的深度區間或相鄰的欄位，修正小的深度誤差並沿射線聚合特徵，
+        之後再把張量重塑回來並進行 splat。</p>
+      </div>
       <figure>
         <svg viewBox="0 0 640 200" role="img" aria-label="Depth refinement: convolution over depth by width plane">
           <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9aa7b4"/></marker></defs>
@@ -190,9 +276,10 @@
           <text class="dgm-text-sm" x="560" y="122" text-anchor="middle">bin, neighbours share</text>
           <text class="dgm-text-sm" x="560" y="138" text-anchor="middle">context</text>
         </svg>
-        <figcaption>Reshape [C, D, H, W] → [C·H, D, W] so that ordinary 2D convs mix information along depth and width.</figcaption>
+        <figcaption><span class="lang-en">Reshape [C, D, H, W] → [C·H, D, W] so that ordinary 2D convs mix information along depth and width.</span><span class="lang-zh">把 [C, D, H, W] 重塑為 [C·H, D, W]，讓一般的 2D 卷積能沿深度與寬度混合資訊。</span></figcaption>
       </figure>
 
+      <div class="lang-en">
       <h2>④ Efficient voxel pooling</h2>
       <div class="vs">
         <div class="card"><h3>LSS / BEVDet: cumsum trick</h3>
@@ -202,6 +289,19 @@
           <p>Launch <strong>one CUDA thread per frustum point</strong>. Each thread computes its BEV cell and
             <code>atomicAdd</code>s its feature there. There is no sort, it's fully parallel, and it's much faster
             than cumsum at BEVDepth's resolution.</p></div>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <h2>④ 高效體素池化</h2>
+      <div class="vs">
+        <div class="card"><h3>LSS / BEVDet：cumsum 技巧</h3>
+          <p>依 BEV 單元對所有視錐點排序，計算前綴和，再於單元邊界處取差值。
+            排序是 O(P log P)，前綴和則要跑過每個點與每個通道。</p></div>
+        <div class="card"><h3>BEVDepth：CUDA 體素池化</h3>
+          <p>為<strong>每個視錐點啟動一個 CUDA 執行緒</strong>。每個執行緒算出自己的 BEV 單元，
+            並用 <code>atomicAdd</code> 把特徵加進去。不需要排序、完全平行，在 BEVDepth 的解析度下
+            比 cumsum 快得多。</p></div>
+      </div>
       </div>
       <figure>
         <svg viewBox="0 0 640 170" role="img" aria-label="Voxel pooling with parallel threads and atomic add">
@@ -220,15 +320,25 @@
           <text class="dgm-text-sm" x="360" y="148" text-anchor="middle">cell A</text><text class="dgm-text-sm" x="430" y="148" text-anchor="middle">cell B</text><text class="dgm-text-sm" x="500" y="148" text-anchor="middle">cell C</text>
           <text class="dgm-text-sm" x="580" y="140" text-anchor="middle">atomicAdd</text>
         </svg>
-        <figcaption>All points write in parallel. Collisions in the same cell are resolved by atomic adds.</figcaption>
+        <figcaption><span class="lang-en">All points write in parallel. Collisions in the same cell are resolved by atomic adds.</span><span class="lang-zh">所有點平行寫入。同一個單元中的衝突由原子加法解決。</span></figcaption>
       </figure>
 
+      <div class="lang-en">
       <h2>⑤ Multi-frame fusion</h2>
       <p>The frustum features of a previous frame (e.g. t−1) are transformed into the <strong>current ego frame</strong>
         using the known ego motion, voxel-pooled into the same BEV grid, and concatenated with the current BEV
         feature. Static objects line up, and moving objects leave a displacement that helps velocity estimation.</p>
 
       <div class="code-label">PyTorch · depth target and loss (after the official implementation)</div>
+      </div>
+      <div class="lang-zh">
+      <h2>⑤ 多幀融合</h2>
+      <p>前一幀（例如 t−1）的視錐特徵會利用已知的自車運動轉換到<strong>目前的自車座標系</strong>，
+        經體素池化到同一個 BEV 網格，再與目前的 BEV 特徵串接。靜止物體會對齊，
+        移動物體則留下位移，有助於速度估計。</p>
+
+      <div class="code-label">PyTorch · 深度標籤與損失（參考官方實作）</div>
+      </div>
 <pre><code class="language-python">import torch, torch.nn.functional as F
 
 D_BOUND = (2.0, 58.0, 0.5)               # min, max, step  → D = 112
@@ -251,6 +361,7 @@ def depth_loss(pred, gt, weight=3.0):
     return weight * F.binary_cross_entropy(pred[fg], tgt[fg], reduction="sum") / max(1, fg.sum())
 </code></pre>
 
+      <div class="lang-en">
       <h2>Results and takeaways</h2>
       <ul>
         <li>Every component helps in the ablations on nuScenes val. Depth supervision gives the largest single gain in mAP,
@@ -266,8 +377,27 @@ def depth_loss(pred, gt, weight=3.0):
         LSS: <em>predict where along the ray each pixel lives, and splat it</em>. BEVDepth: <em>actually teach the network
         where along the ray, using LiDAR during training and the camera's own intrinsics as input</em>.
       </div>
-
-      <h2 id="qa">Self-test Q&amp;A</h2>
+      </div>
+      <div class="lang-zh">
+      <h2>結果與重點</h2>
+      <ul>
+        <li>在 nuScenes val 的消融實驗中，每個元件都有幫助。深度監督帶來最大的單項 mAP 提升，
+          相機感知模組與深度精修則在此之上帶來進一步的提升。</li>
+        <li>搭配更強的骨幹網路與多幀輸入，BEVDepth 在 <strong>nuScenes test 集上達到 60.9% NDS</strong>，
+          是當時純相機方法的最佳成績。</li>
+        <li>量測到的深度品質（相對於 LiDAR 的 AbsRel、RMSE）比 BEVDet 的隱式深度大幅改善。</li>
+        <li>後續研究：<strong>BEVStereo</strong> 在深度網路中加入時序多視角立體視覺，<strong>SOLOFusion</strong>
+          融合長期歷史，<strong>BEVFusion</strong> 則把提升後的相機 BEV 與 LiDAR BEV 結合。</li>
+      </ul>
+      <div class="callout tip">
+        <span class="tag">一句話總結</span>
+        LSS：<em>預測每個像素位在射線上的哪裡，然後把它 splat 出去</em>。BEVDepth：<em>真正教會網路在射線上的哪裡——
+        訓練時用 LiDAR，並把相機自己的內參當作輸入</em>。
+      </div>
+      </div>
+      <div id="qa"></div>
+      <div class="lang-en">
+      <h2>Self-test Q&amp;A</h2>
       <details class="qa"><summary>Why does LSS predict a categorical distribution instead of regressing one depth?</summary>
         <p>A distribution lets the model hedge when depth is ambiguous by spreading the feature along the ray instead of committing to
           one wrong point. It's also differentiable end to end, so the downstream BEV loss can shape it. A one-hot
@@ -295,6 +425,37 @@ def depth_loss(pred, gt, weight=3.0):
       <div class="page-nav">
         <a href="lss.html"><span>← Previous</span> 5 · Lift-Splat-Shoot</a>
         <a class="next" href="resources.html"><span>Next →</span> Resources &amp; Glossary</a>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <h2>自我測驗 Q&amp;A</h2>
+      <details class="qa"><summary>為什麼 LSS 預測類別式分佈，而不是回歸單一深度？</summary>
+        <p>分佈讓模型在深度模糊時能夠避險：把特徵沿射線散佈，而不是押在單一個錯誤的點上。
+          它也是端到端可微分的，下游的 BEV 損失可以塑造它。one-hot 分佈則是 pseudo-LiDAR 這個特例。</p></details>
+      <details class="qa"><summary>提升後的張量形狀是什麼？為什麼記憶體是個問題？</summary>
+        <p>N 台相機 × D × H × W 個點，每個點帶有 C 維特徵。LSS 是 6 × 41 × 8 × 22 × 64；BEVDepth 則是
+          6 × 112 × 16 × 44 × 80，池化前每個樣本約 3,800 萬個浮點數，這就是高效池化如此重要的原因。</p></details>
+      <details class="qa"><summary>解釋 cumsum 技巧，以及 BEVDepth 為什麼要取代它。</summary>
+        <p>依 BEV 單元對點排序、計算前綴和，再於單元邊界取差值，不用 scatter 就能得到每個單元的總和。
+          它需要排序以及近似循序的前綴掃描。BEVDepth 則為每個點分配一個 CUDA 執行緒，用 atomicAdd 寫入
+          BEV 網格，完全平行而且快得多。</p></details>
+      <details class="qa"><summary>降採樣到特徵解析度時，為什麼要對 LiDAR 深度做 min-pool？</summary>
+        <p>一個 16×16 區塊可能包含多個表面的點。最近的那個才是相機在前方實際看到的，
+          較遠的都被遮擋了，因此取最小值能得到該特徵單元最合理的可見深度。</p></details>
+      <details class="qa"><summary>為什麼要把相機內參送入深度網路？</summary>
+        <p>視覺大小與 fH/Z 成比例，因此同樣的影像外觀，在不同焦距或縮放增強下對應到不同的深度。
+          以 K 為條件（透過 MLP 與 SE 重新加權）就能消除這種模糊性。</p></details>
+      <details class="qa"><summary>BEVDepth 在測試時需要 LiDAR 嗎？</summary>
+        <p>不需要。LiDAR 只在訓練時提供深度標籤，推論時只用相機。</p></details>
+      <details class="qa"><summary>推（LSS/BEVDepth）與拉（BEVFormer）：各有什麼優缺點？</summary>
+        <p>推讓幾何變得顯式，也容易用深度來監督；但品質取決於深度，而且視錐很吃記憶體。
+          拉不需要深度、能自適應地注意，但幾何是隱式的、收斂可能較慢，
+          也沒有可直接用來訓練的深度訊號。</p></details>
+
+      <div class="page-nav">
+        <a href="lss.html"><span>← 上一頁</span> 5 · Lift-Splat-Shoot</a>
+        <a class="next" href="resources.html"><span>下一頁 →</span> 資源與詞彙表</a>
+      </div>
       </div>
     </article>
   </main>

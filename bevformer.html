@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="title-zh" content="3 · BEVFormer · 注意力圖譜" />
+  <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
   <title>3 · BEVFormer · Attention Atlas</title>
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
@@ -13,6 +15,7 @@
   <aside id="sidebar"></aside>
   <main>
     <article>
+      <div class="lang-en">
       <div class="eyebrow">Chapter 3 · 3D Perception</div>
       <h1>BEVFormer</h1>
       <p class="lead">
@@ -44,8 +47,45 @@
         <div class="card"><h3>③ Temporal Self-Attention</h3><p>Each BEV cell attends to the
           <em>previous</em> frame's BEV map — gathering <em>time</em>, RNN-style.</p></div>
       </div>
+      </div>
+      <div class="lang-zh">
+      <div class="eyebrow">第 3 章 · 3D 感知</div>
+      <h1>BEVFormer</h1>
+      <p class="lead">
+        <em>「Learning Bird's-Eye-View Representation from Multi-Camera Images via Spatiotemporal
+        Transformers」</em>（Li 等人，2022）。BEVFormer 利用注意力把 6 張環視相機影像轉換成單一、統一的
+        <strong>鳥瞰圖（BEV）</strong>特徵圖——完全不需要深度估計——並把它同時用於 3D 偵測與地圖分割。
+      </p>
+      <div class="pills">
+        <span class="pill">多相機 → BEV</span>
+        <span class="pill">Deformable attention</span>
+        <span class="pill">時空建模</span>
+        <span class="pill">nuScenes 56.9% NDS</span>
+      </div>
 
+      <h2>它要解決的問題</h2>
+      <p>自駕車需要一張由上往下看的世界地圖，但相機給的是 2D 透視影像。傳統解法是<strong>估計深度</strong>，
+        再把像素提升到 3D（Lift-Splat）——但深度容易出錯，而且誤差會不斷累積。BEVFormer 的洞見是：
+        乾脆不預測深度。改讓一整個網格的 <strong>BEV queries</strong> 深入影像，透過注意力<em>拉取</em>
+        它們需要的特徵，以隱式的方式學習幾何關係。</p>
+
+      <h2>三個關鍵設計</h2>
+      <div class="grid">
+        <div class="card"><h3>① BEV Queries</h3><p>一個可學習的網格 \(Q \in \mathbb{R}^{H\times W\times C}\)
+          （例如 200×200）。每個單元負責自車周圍真實世界中的一小塊區域。</p></div>
+        <div class="card"><h3>② Spatial Cross-Attention</h3><p>每個 BEV 單元從它投影到的相機視角中取樣特徵——
+          蒐集<em>空間</em>資訊。</p></div>
+        <div class="card"><h3>③ Temporal Self-Attention</h3><p>每個 BEV 單元注意<em>前一幀</em>的 BEV 地圖——
+          以類似 RNN 的方式蒐集<em>時間</em>資訊。</p></div>
+      </div>
+      </div>
+
+      <div class="lang-en">
       <h2>Overall architecture</h2>
+      </div>
+      <div class="lang-zh">
+      <h2>整體架構</h2>
+      </div>
       <figure>
         <svg viewBox="0 0 720 430" role="img" aria-label="BEVFormer overall architecture">
           <!-- inputs -->
@@ -95,10 +135,12 @@
           <path class="dgm-line-accent" d="M585 150 L560 150 L560 405 L300 405 L300 345 L320 342" stroke-dasharray="5 3"/>
           <text class="dgm-text-sm" x="430" y="420" text-anchor="middle">recurrent: Bₜ becomes next frame's history Bₜ₋₁</text>
         </svg>
-        <figcaption>BEVFormer has 6 standard Transformer encoder layers, each with three tailored sub-layers.
-          The output BEV feeds both heads and is fed back as next frame's history.</figcaption>
+        <figcaption><span class="lang-en">BEVFormer has 6 standard Transformer encoder layers, each with three tailored sub-layers.
+          The output BEV feeds both heads and is fed back as next frame's history.</span><span class="lang-zh">BEVFormer 有 6 層標準的 Transformer 編碼器層，每層包含三個量身打造的子層。
+          輸出的 BEV 同時供給兩個任務頭，並回饋作為下一幀的歷史資訊。</span></figcaption>
       </figure>
 
+      <div class="lang-en">
       <h2>① BEV queries &amp; reference points</h2>
       <p>The BEV plane is a grid of learnable vectors. A query \(Q_{p}\) at grid cell \(p=(x,y)\) corresponds
         to a real-world pillar. Because a single 2D cell maps to a vertical column in 3D, BEVFormer lifts each
@@ -137,6 +179,45 @@
       <p>where \(B'_{t-1}\) is the aligned history. Because each frame only looks back <em>one</em> step and the
         result is fed forward, temporal information propagates recurrently (like an RNN hidden state) at almost
         no extra cost — far cheaper than stacking many past frames.</p>
+      </div>
+      <div class="lang-zh">
+      <h2>① BEV queries 與參考點</h2>
+      <p>BEV 平面是一個由可學習向量組成的網格。位於網格單元 \(p=(x,y)\) 的 query \(Q_{p}\)
+        對應到真實世界中的一根柱體。由於單一 2D 單元對應到 3D 中的一整條垂直柱，BEVFormer 會把每個單元
+        提升成位於不同高度 \(z\) 的 <strong>\(N_{ref}\) 個 3D 參考點</strong>：\((x', y', z'_j)\)。
+        這些 3D 點再用已知的相機矩陣投影到各台相機，以決定<em>哪些視角看得到這個單元</em>以及<em>看到的位置</em>。</p>
+
+      <h2>② Spatial cross-attention（跨相機）</h2>
+      <p>為了效率，這裡使用的是 <strong>deformable attention</strong>（第 2 章）。每個 BEV query 只注意
+        <strong>命中的視角</strong> \(\mathcal{V}_{hit}\)——也就是它的 3D 點投影得到的相機——
+        而且只在每個投影位置周圍取樣少數幾個點：</p>
+      <p>
+        $$ \text{SCA}(Q_p, F_t) = \frac{1}{|\mathcal{V}_{hit}|}
+           \sum_{i \in \mathcal{V}_{hit}} \sum_{j=1}^{N_{ref}}
+           \text{DeformAttn}\big(Q_p,\; \mathcal{P}(p, i, j),\; F_t^i\big) $$
+      </p>
+      <ul>
+        <li>\(F_t^i\) = 相機 \(i\) 在時間 \(t\) 的特徵圖。</li>
+        <li>\(\mathcal{P}(p,i,j)\) = 單元 \(p\) 的第 \(j\) 個 3D 參考點投影到相機 \(i\) 上的位置。</li>
+        <li>對命中視角取平均，避免同時被 2 台相機看到的單元被重複計算。</li>
+      </ul>
+      <div class="callout">
+        <span class="tag">不需要深度</span>
+        提升到多個高度再投影，是一種幾何先驗，而不是深度預測。注意力權重會學到哪個高度 / 視角真正包含物體——
+        從而避開深度誤差的問題。
+      </div>
+
+      <h2>③ Temporal self-attention（跨時間）</h2>
+      <p>為了利用運動資訊並看穿遮擋，每個 BEV query 也會注意前一張 BEV 地圖 \(B_{t-1}\)。
+        首先將歷史資訊做<strong>自車運動對齊</strong>（變形處理，讓同一個世界點即使在車子移動後仍落在同一個網格單元），
+        再用 deformable attention 融合：</p>
+      <p>
+        $$ \text{TSA}(Q_p,\,\{Q,\,B'_{t-1}\}) =
+           \sum_{V \in \{Q,\, B'_{t-1}\}} \text{DeformAttn}\big(Q_p,\, p,\, V\big) $$
+      </p>
+      <p>其中 \(B'_{t-1}\) 是對齊後的歷史資訊。由於每一幀只往回看<em>一</em>步，並把結果往前傳遞，
+        時間資訊就能以遞迴方式傳播（類似 RNN 的隱藏狀態），幾乎不增加成本——比堆疊大量過去幀便宜得多。</p>
+      </div>
 
       <figure>
         <svg viewBox="0 0 640 200" role="img" aria-label="Temporal self attention aligns previous BEV">
@@ -158,9 +239,10 @@
           <path class="dgm-line" d="M445 44 L445 60"/>
           <path class="dgm-line" d="M510 100 L560 100"/>
         </svg>
-        <figcaption>The previous BEV is warped by ego motion before fusion, so static world points stay put.</figcaption>
+        <figcaption><span class="lang-en">The previous BEV is warped by ego motion before fusion, so static world points stay put.</span><span class="lang-zh">前一張 BEV 在融合前會依自車運動做變形，讓靜止的世界點保持在原位。</span></figcaption>
       </figure>
 
+      <div class="lang-en">
       <h2>Detection &amp; segmentation heads</h2>
       <p>The unified BEV \(B_t\) is task-agnostic. BEVFormer attaches:</p>
       <ul>
@@ -171,6 +253,19 @@
 
       <h2>Pseudo-code for one encoder layer</h2>
       <div class="code-label">PyTorch-style · BEVFormer encoder layer (conceptual)</div>
+      </div>
+      <div class="lang-zh">
+      <h2>偵測與分割頭</h2>
+      <p>統一的 BEV \(B_t\) 與任務無關。BEVFormer 接上：</p>
+      <ul>
+        <li><strong>偵測</strong>：Deformable-DETR 風格的偵測頭，使用 3D object queries 對 BEV 做 cross-attention，
+          回歸 3D 邊界框與速度（不需要 NMS）。</li>
+        <li><strong>分割</strong>：產生 BEV 語意地圖（可行駛區域、車道）的遮罩頭。</li>
+      </ul>
+
+      <h2>單一編碼器層的虛擬碼</h2>
+      <div class="code-label">PyTorch 風格 · BEVFormer 編碼器層（概念）</div>
+      </div>
       <pre><code class="language-python">class BEVFormerLayer(nn.Module):
     def __init__(self, dim, n_heads, n_points):
         super().__init__()
@@ -200,6 +295,7 @@
         return bev_q
 </code></pre>
 
+      <div class="lang-en">
       <div class="callout tip">
         <span class="tag">Key takeaways</span>
         BEVFormer = a Transformer encoder whose tokens are a <strong>BEV grid</strong>. Spatial cross-attention
@@ -211,6 +307,20 @@
       <div class="page-nav">
         <a href="attention.html"><span>← Previous</span> 2 · Attention Mechanisms</a>
         <a class="next" href="streampetr.html"><span>Next →</span> 4 · StreamPETR</a>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <div class="callout tip">
+        <span class="tag">重點整理</span>
+        BEVFormer = 一個以 <strong>BEV 網格</strong>為 token 的 Transformer 編碼器。Spatial cross-attention
+        取代了深度提升；temporal self-attention 取代了多幀堆疊。兩者都使用 deformable attention 讓計算可行。
+        成果：比先前最佳方法（DETR3D）高出 +9 NDS，速度估計與被遮擋物體的召回率也大幅提升。
+      </div>
+
+      <div class="page-nav">
+        <a href="attention.html"><span>← 上一頁</span> 2 · 注意力機制</a>
+        <a class="next" href="streampetr.html"><span>下一頁 →</span> 4 · StreamPETR</a>
+      </div>
       </div>
     </article>
   </main>

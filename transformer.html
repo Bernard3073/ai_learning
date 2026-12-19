@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="title-zh" content="1 · Transformer 架構 · 注意力圖譜" />
+  <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
   <title>1 · The Transformer Architecture · Attention Atlas</title>
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
@@ -13,6 +15,7 @@
   <aside id="sidebar"></aside>
   <main>
     <article>
+      <div class="lang-en">
       <div class="eyebrow">Chapter 1 · Foundations</div>
       <h1>The Transformer Architecture</h1>
       <p class="lead">
@@ -20,7 +23,17 @@
         replaced recurrence and convolution with pure attention. It is the backbone that every model
         in this site — including BEVFormer and StreamPETR — is built on.
       </p>
+      </div>
+      <div class="lang-zh">
+      <div class="eyebrow">第 1 章 · 基礎</div>
+      <h1>Transformer 架構</h1>
+      <p class="lead">
+        Transformer 由 <em>「Attention Is All You Need」</em>（Vaswani 等人，2017）提出，以純注意力機制取代了遞迴與卷積。
+        本網站中的每一個模型——包括 BEVFormer 與 StreamPETR——都建立在這個骨幹之上。
+      </p>
+      </div>
 
+      <div class="lang-en">
       <h2>Why it replaced RNNs</h2>
       <p>RNNs process a sequence one step at a time, so the path between two distant tokens is long and
         gradients struggle. The Transformer instead lets <strong>every token look at every other token in
@@ -30,11 +43,29 @@
         <div class="card"><h3>Constant path length</h3><p>Any two tokens interact directly: <code>O(1)</code> hops instead of <code>O(n)</code>.</p></div>
         <div class="card"><h3>Content-based routing</h3><p>Connections are <em>learned and dynamic</em>, not fixed by position like a convolution.</p></div>
       </div>
+      </div>
+      <div class="lang-zh">
+      <h2>為什麼它取代了 RNN</h2>
+      <p>RNN 一次只處理序列中的一個步驟，因此兩個相距很遠的 token 之間路徑很長，梯度難以傳遞。
+        Transformer 則讓<strong>每個 token 在單一步驟內就能看到所有其他 token</strong>，帶來：</p>
+      <div class="grid">
+        <div class="card"><h3>平行化</h3><p>所有位置同時計算——沒有序列上的相依性，因此訓練能在 GPU 上擴展。</p></div>
+        <div class="card"><h3>固定的路徑長度</h3><p>任意兩個 token 都能直接互動：只需 <code>O(1)</code> 步，而不是 <code>O(n)</code>。</p></div>
+        <div class="card"><h3>以內容決定的路由</h3><p>連結是<em>學習而來且動態的</em>，不像卷積那樣由位置固定。</p></div>
+      </div>
+      </div>
 
+      <div class="lang-en">
       <h2>The big picture</h2>
       <p>The original model is an <strong>encoder–decoder</strong>. The encoder turns an input sequence into
         context-rich representations; the decoder generates an output sequence one token at a time, attending
         both to itself (masked) and to the encoder output (cross-attention).</p>
+      </div>
+      <div class="lang-zh">
+      <h2>整體架構</h2>
+      <p>原始模型是一個 <strong>encoder–decoder（編碼器–解碼器）</strong>。編碼器把輸入序列轉換成富含上下文的表示；
+        解碼器則一次產生一個 token 的輸出序列，同時注意自身（遮罩）以及編碼器的輸出（cross-attention）。</p>
+      </div>
 
       <figure>
         <svg viewBox="0 0 720 470" role="img" aria-label="Transformer encoder-decoder architecture">
@@ -78,17 +109,29 @@
           <!-- cross attention feed -->
           <path class="dgm-line-accent" d="M330 100 L390 100 L390 297 L430 297" stroke-dasharray="5 3"/>
         </svg>
-        <figcaption>Encoder–decoder Transformer. Each block is wrapped in a residual connection + LayerNorm.
-          The dashed line is cross-attention: decoder queries read the encoder's keys/values.</figcaption>
+        <figcaption><span class="lang-en">Encoder–decoder Transformer. Each block is wrapped in a residual connection + LayerNorm.
+          The dashed line is cross-attention: decoder queries read the encoder's keys/values.</span><span class="lang-zh">Encoder–decoder Transformer。每個區塊都包在殘差連接 + LayerNorm 之中。
+          虛線是 cross-attention：解碼器的 queries 讀取編碼器的 keys/values。</span></figcaption>
       </figure>
 
+      <div class="lang-en">
       <div class="callout">
         <span class="tag">Encoder-only vs decoder-only</span>
         Not every model uses both halves. <strong>BERT</strong> and <strong>ViT</strong> are encoder-only
         (great for understanding). <strong>GPT</strong> is decoder-only (great for generation).
         BEVFormer's BEV encoder is encoder-style; its detection head is DETR-style decoder with object queries.
       </div>
+      </div>
+      <div class="lang-zh">
+      <div class="callout">
+        <span class="tag">只有 encoder 與只有 decoder</span>
+        並非每個模型都同時使用兩半。<strong>BERT</strong> 與 <strong>ViT</strong> 只有 encoder（擅長理解）；
+        <strong>GPT</strong> 只有 decoder（擅長生成）。
+        BEVFormer 的 BEV 編碼器屬於 encoder 風格；它的偵測頭則是帶有 object queries 的 DETR 式解碼器。
+      </div>
+      </div>
 
+      <div class="lang-en">
       <h2>Step 1 — Tokens &amp; embeddings</h2>
       <p>Raw input (words, image patches, BEV grid cells) is mapped to integer tokens, then each token id
         indexes a learned <strong>embedding</strong> vector of dimension <code>d_model</code>. The whole
@@ -103,8 +146,30 @@
       </p>
       <p>Different dimensions oscillate at different frequencies, so the network can learn relative offsets.
         Modern models often use <em>learned</em> positional embeddings or rotary encodings (RoPE) instead.</p>
+      </div>
+      <div class="lang-zh">
+      <h2>步驟 1 — Token 與嵌入（embedding）</h2>
+      <p>原始輸入（文字、影像 patch、BEV 網格單元）先被對應成整數 token，接著每個 token id
+        會索引一個學習而來、維度為 <code>d_model</code> 的<strong>嵌入</strong>向量。整個序列就成為一個矩陣
+        \(X \in \mathbb{R}^{n \times d_{model}}\)。</p>
 
+      <h2>步驟 2 — 位置編碼</h2>
+      <p>注意力是<strong>排列不變（permutation-invariant）</strong>的——它本身沒有順序的概念。
+        我們把正弦位置編碼加到嵌入上，藉此注入位置資訊：</p>
+      <p>
+        $$ PE_{(pos,\,2i)} = \sin\!\left(\frac{pos}{10000^{2i/d_{model}}}\right), \quad
+           PE_{(pos,\,2i+1)} = \cos\!\left(\frac{pos}{10000^{2i/d_{model}}}\right) $$
+      </p>
+      <p>不同維度以不同頻率振盪，因此網路能學到相對位移。
+        現代模型也常改用<em>學習式</em>位置嵌入或旋轉位置編碼（RoPE）。</p>
+      </div>
+
+      <div class="lang-en">
       <div class="code-label">PyTorch · sinusoidal positional encoding</div>
+      </div>
+      <div class="lang-zh">
+      <div class="code-label">PyTorch · 正弦位置編碼</div>
+      </div>
       <pre><code class="language-python">import torch, math
 
 def positional_encoding(seq_len, d_model):
@@ -117,6 +182,7 @@ def positional_encoding(seq_len, d_model):
     return pe                                           # (seq_len, d_model)
 </code></pre>
 
+      <div class="lang-en">
       <h2>Step 3 — The attention block</h2>
       <p>This is the heart of the model; Chapter 2 dissects it fully. The one-line summary is
         scaled dot-product attention:</p>
@@ -134,9 +200,33 @@ def positional_encoding(seq_len, d_model):
       <p>After attention mixes information <em>across</em> tokens, an MLP transforms each token
         <em>independently</em>. It expands to a wider hidden size (usually <code>4 × d_model</code>) and back:</p>
       <p>$$ \text{FFN}(x) = \max(0,\, xW_1 + b_1)\,W_2 + b_2 $$</p>
+      </div>
+      <div class="lang-zh">
+      <h2>步驟 3 — 注意力區塊</h2>
+      <p>這是模型的核心；第 2 章會完整拆解它。一句話總結就是 scaled dot-product attention：</p>
+      <p>$$ \text{Attention}(Q,K,V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right) V $$</p>
+      <p>每個 token 形成一個 <strong>query</strong>，與每一個 <strong>key</strong> 比較得到權重，
+        再對 <strong>values</strong> 做加權總和。Multi-head attention 在多個子空間中平行地做這件事，最後把結果串接起來。</p>
 
+      <h2>步驟 4 — 殘差與 LayerNorm</h2>
+      <p>每個子層都包成 <code>x + Sublayer(Norm(x))</code>（pre-norm），或
+        <code>Norm(x + Sublayer(x))</code>（post-norm，原始做法）。殘差連接讓梯度能流過很深的堆疊；
+        LayerNorm 則穩定每個 token 的激活值尺度。</p>
+
+      <h2>步驟 5 — 逐位置的前饋網路</h2>
+      <p>注意力在 token <em>之間</em>混合資訊之後，MLP 會<em>獨立地</em>轉換每一個 token。
+        它先擴展到更寬的隱藏維度（通常是 <code>4 × d_model</code>）再縮回來：</p>
+      <p>$$ \text{FFN}(x) = \max(0,\, xW_1 + b_1)\,W_2 + b_2 $$</p>
+      </div>
+
+      <div class="lang-en">
       <h2>Putting it together — a minimal encoder layer</h2>
       <div class="code-label">PyTorch · one Transformer encoder layer from scratch</div>
+      </div>
+      <div class="lang-zh">
+      <h2>組合起來 — 一個最小的編碼器層</h2>
+      <div class="code-label">PyTorch · 從零實作一個 Transformer 編碼器層</div>
+      </div>
       <pre><code class="language-python">import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -183,13 +273,24 @@ x = torch.randn(2, 10, 128)          # (batch, seq, d_model)
 print(layer(x).shape)                # -> torch.Size([2, 10, 128])
 </code></pre>
 
+      <div class="lang-en">
       <div class="callout tip">
         <span class="tag">In practice</span>
         You rarely hand-roll this. <code>nn.TransformerEncoderLayer</code> /
         <code>nn.MultiheadAttention</code> ship with PyTorch, and <code>F.scaled_dot_product_attention</code>
         gives you a fused, memory-efficient (FlashAttention) kernel for free. Hand-rolling is for understanding.
       </div>
+      </div>
+      <div class="lang-zh">
+      <div class="callout tip">
+        <span class="tag">實務上</span>
+        你很少需要自己手寫。PyTorch 內建 <code>nn.TransformerEncoderLayer</code> /
+        <code>nn.MultiheadAttention</code>，而 <code>F.scaled_dot_product_attention</code>
+        更直接提供融合、省記憶體的（FlashAttention）kernel。手寫是為了理解。
+      </div>
+      </div>
 
+      <div class="lang-en">
       <h2>Complexity — the catch</h2>
       <p>Self-attention compares every token to every other token, so cost is
         \(O(n^2 \cdot d)\) in both time and memory. For text that's fine; for
@@ -206,10 +307,36 @@ print(layer(x).shape)                # -> torch.Size([2, 10, 128])
           <tr><td>Positional encoding</td><td>—</td><td>O(n·d)</td><td>inject order</td></tr>
         </tbody>
       </table>
+      </div>
+      <div class="lang-zh">
+      <h2>複雜度 — 代價所在</h2>
+      <p>Self-attention 會拿每個 token 與所有其他 token 比較，因此時間與記憶體成本都是
+        \(O(n^2 \cdot d)\)。對文字來說沒問題；但對於 <code>n</code> 可達數萬個像素/體素的
+        <strong>影像與 3D 場景</strong>，完整注意力的成本高得無法接受。正是這個事實，
+        解釋了<em>為什麼</em> BEVFormer 與 StreamPETR 要使用下一章介紹的高效注意力變體。</p>
 
+      <table>
+        <thead><tr><th>元件</th><th>混合資訊的方向</th><th>成本</th><th>角色</th></tr></thead>
+        <tbody>
+          <tr><td>Self-attention</td><td>token 之間</td><td>O(n²·d)</td><td>加入上下文</td></tr>
+          <tr><td>前饋網路</td><td>單一 token 內</td><td>O(n·d²)</td><td>轉換特徵</td></tr>
+          <tr><td>LayerNorm + 殘差</td><td>—</td><td>O(n·d)</td><td>穩定 / 訓練深層網路</td></tr>
+          <tr><td>位置編碼</td><td>—</td><td>O(n·d)</td><td>注入順序</td></tr>
+        </tbody>
+      </table>
+      </div>
+
+      <div class="lang-en">
       <div class="page-nav">
         <a href="index.html"><span>← Previous</span> Home / Overview</a>
         <a class="next" href="attention.html"><span>Next →</span> 2 · Attention Mechanisms</a>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <div class="page-nav">
+        <a href="index.html"><span>← 上一頁</span> 首頁 / 總覽</a>
+        <a class="next" href="attention.html"><span>下一頁 →</span> 2 · 注意力機制</a>
+      </div>
       </div>
     </article>
   </main>

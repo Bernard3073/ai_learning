@@ -1,47 +1,100 @@
 /* ============================================================
    Shared site script: builds the sidebar, marks active link,
-   wires the mobile menu, and triggers KaTeX + highlight.js.
+   wires the mobile menu, the EN / 繁體中文 toggle, and triggers
+   KaTeX + highlight.js.
    ============================================================ */
 
 const NAV = [
   {
-    group: "Getting Started",
+    group: ["Getting Started", "開始"],
     links: [
-      { href: "index.html", label: "Home / Overview" },
+      { href: "index.html", label: ["Home / Overview", "首頁 / 總覽"] },
     ],
   },
   {
-    group: "Foundations",
+    group: ["Foundations", "基礎"],
     links: [
-      { href: "transformer.html", label: "1 · Transformer Architecture" },
-      { href: "attention.html", label: "2 · Attention Mechanisms" },
+      { href: "transformer.html", label: ["1 · Transformer Architecture", "1 · Transformer 架構"] },
+      { href: "attention.html", label: ["2 · Attention Mechanisms", "2 · 注意力機制"] },
     ],
   },
   {
-    group: "3D Perception",
+    group: ["3D Perception", "3D 感知"],
     links: [
-      { href: "bevformer.html", label: "3 · BEVFormer" },
-      { href: "streampetr.html", label: "4 · StreamPETR" },
+      { href: "bevformer.html", label: ["3 · BEVFormer", "3 · BEVFormer"] },
+      { href: "streampetr.html", label: ["4 · StreamPETR", "4 · StreamPETR"] },
     ],
   },
   {
-    group: "Depth-based BEV",
+    group: ["Depth-based BEV", "深度式 BEV"],
     links: [
-      { href: "depth-bev.html", label: "Overview · LSS vs BEVDepth" },
-      { href: "lss.html", label: "5 · Lift-Splat-Shoot (LSS)" },
-      { href: "bevdepth.html", label: "6 · BEVDepth" },
+      { href: "depth-bev.html", label: ["Overview · LSS vs BEVDepth", "總覽 · LSS 與 BEVDepth"] },
+      { href: "lss.html", label: ["5 · Lift-Splat-Shoot (LSS)", "5 · Lift-Splat-Shoot (LSS)"] },
+      { href: "bevdepth.html", label: ["6 · BEVDepth", "6 · BEVDepth"] },
     ],
   },
   {
-    group: "Appendix",
+    group: ["Appendix", "附錄"],
     links: [
-      { href: "resources.html", label: "Resources & Glossary" },
-      { href: "depth-bev.html#compare", label: "LSS vs BEVDepth vs BEVFormer" },
-      { href: "bevdepth.html#qa", label: "Self-test Q&A (LSS / BEVDepth)" },
+      { href: "resources.html", label: ["Resources & Glossary", "資源與詞彙表"] },
+      { href: "depth-bev.html#compare", label: ["LSS vs BEVDepth vs BEVFormer", "LSS、BEVDepth 與 BEVFormer 比較"] },
+      { href: "bevdepth.html#qa", label: ["Self-test Q&A (LSS / BEVDepth)", "自我測驗 Q&A（LSS / BEVDepth）"] },
     ],
   },
 ];
 
+/* ---------- language ---------- */
+const LANG_KEY = "lang";
+
+function isZh() {
+  return document.documentElement.classList.contains("lang-zh-mode");
+}
+
+/* Pick a string for the current language: L("Depth", "深度") */
+function L(en, zh) {
+  return isZh() ? zh : en;
+}
+
+/* Bilingual inline HTML, for labels built in JS */
+function bi(en, zh) {
+  return `<span class="lang-en">${en}</span><span class="lang-zh">${zh}</span>`;
+}
+
+function setLang(lang, persist = true) {
+  const zh = lang === "zh";
+  document.documentElement.classList.toggle("lang-zh-mode", zh);
+  document.documentElement.lang = zh ? "zh-Hant" : "en";
+  if (persist) {
+    try { localStorage.setItem(LANG_KEY, lang); } catch (e) { /* private mode */ }
+  }
+  const cb = document.getElementById("lang-toggle");
+  if (cb) cb.checked = zh;
+  const t = document.documentElement.dataset;
+  if (t.titleEn && t.titleZh) document.title = zh ? t.titleZh : t.titleEn;
+  document.dispatchEvent(new CustomEvent("langchange", { detail: { lang } }));
+}
+
+function initialLang() {
+  const q = new URLSearchParams(location.search).get("lang");
+  if (q === "zh" || q === "en") return q;
+  try { return localStorage.getItem(LANG_KEY) || "en"; } catch (e) { return "en"; }
+}
+
+function buildToggle() {
+  const wrap = document.createElement("div");
+  wrap.className = "lang-toggle-wrap";
+  wrap.innerHTML = `
+    <input type="checkbox" id="lang-toggle" class="lang-toggle-checkbox" aria-label="切換語言 / Switch language">
+    <label for="lang-toggle" class="lang-toggle-label" title="English / 繁體中文">
+      <span class="lang-en-label">EN</span>
+      <span class="lang-toggle-slider"></span>
+      <span class="lang-zh-label">中</span>
+    </label>`;
+  document.body.appendChild(wrap);
+  wrap.querySelector("input").addEventListener("change", (e) => setLang(e.target.checked ? "zh" : "en"));
+}
+
+/* ---------- sidebar ---------- */
 function currentPage() {
   const p = location.pathname.split("/").pop();
   if (p === "") return "index.html";
@@ -54,14 +107,14 @@ function buildSidebar() {
   if (!aside) return;
 
   let html = `<a class="brand" href="index.html">
-      <span class="logo">∑</span> Attention&nbsp;Atlas
+      <span class="logo">∑</span> ${bi("Attention&nbsp;Atlas", "注意力圖譜")}
     </a>`;
 
   for (const g of NAV) {
-    html += `<div class="nav-group"><h4>${g.group}</h4>`;
+    html += `<div class="nav-group"><h4>${bi(g.group[0], g.group[1])}</h4>`;
     for (const l of g.links) {
       const active = l.href === here ? " active" : "";
-      html += `<a class="nav-link${active}" href="${l.href}">${l.label}</a>`;
+      html += `<a class="nav-link${active}" href="${l.href}">${bi(l.label[0], l.label[1])}</a>`;
     }
     html += `</div>`;
   }
@@ -74,7 +127,7 @@ function wireMenu() {
   if (!btn || !aside) return;
   btn.addEventListener("click", () => aside.classList.toggle("open"));
   aside.addEventListener("click", (e) => {
-    if (e.target.classList.contains("nav-link")) aside.classList.remove("open");
+    if (e.target.closest(".nav-link")) aside.classList.remove("open");
   });
 }
 
@@ -116,8 +169,18 @@ function highlightCode() {
   }
 }
 
+/* Remember the English <title>, and take the Chinese one from <meta name="title-zh"> */
+(function captureTitles() {
+  const d = document.documentElement.dataset;
+  d.titleEn = document.title;
+  const m = document.querySelector('meta[name="title-zh"]');
+  if (m) d.titleZh = m.content;
+})();
+
 document.addEventListener("DOMContentLoaded", () => {
   buildSidebar();
+  buildToggle();
+  setLang(initialLang(), false);
   wireMenu();
   highlightCode();
   renderMath();

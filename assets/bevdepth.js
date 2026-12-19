@@ -26,7 +26,7 @@ const g = (d, m, s) => Math.exp(-((d - m) ** 2) / (2 * s * s));
     ctx.strokeStyle = "#2b3340"; ctx.strokeRect(X0, Y0, X1 - X0, Y1 - Y0);
     ctx.font = "11px -apple-system, sans-serif"; ctx.fillStyle = "#9aa7b4";
     for (let d = 5; d <= 55; d += 5) ctx.fillText(d + "m", xOf(d) - 9, Y1 + 15);
-    ctx.fillText("P(depth)", X0 + 4, Y0 + 12);
+    ctx.fillText(L("P(depth)", "P(深度)"), X0 + 4, Y0 + 12);
     const curve = (a, col, fill) => {
       ctx.beginPath(); ctx.moveTo(xOf(BD.min), Y1);
       a.forEach((p, i) => ctx.lineTo(xOf(bdDepth(i)), Y1 - (p / ymax) * (Y1 - Y0)));
@@ -37,10 +37,10 @@ const g = (d, m, s) => Math.exp(-((d - m) ** 2) / (2 * s * s));
     if (st.exp) curve(exp, "#7ee7c7", "rgba(126,231,199,.25)");
     ctx.strokeStyle = "#fff"; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(xOf(Z), Y0); ctx.lineTo(xOf(Z), Y1); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = "#fff"; ctx.fillText("LiDAR GT", xOf(Z) + 4, Y0 + 26);
-    ctx.fillStyle = "#f0a36b"; ctx.fillText("■ implicit", X1 - 150, Y0 + 14);
-    ctx.fillStyle = "#7ee7c7"; ctx.fillText("■ supervised", X1 - 80, Y0 + 14);
+    ctx.fillStyle = "#f0a36b"; ctx.fillText(L("■ implicit", "■ 隱式"), X1 - 150, Y0 + 14);
+    ctx.fillStyle = "#7ee7c7"; ctx.fillText(L("■ supervised", "■ 有監督"), X1 - 80, Y0 + 14);
   }
-  z.addEventListener("input", draw); draw();
+  z.addEventListener("input", draw); document.addEventListener("langchange", draw); draw();
 })();
 
 /* ---------- LiDAR → depth target ---------- */
@@ -82,7 +82,7 @@ const g = (d, m, s) => Math.exp(-((d - m) ** 2) / (2 * s * s));
     ctx.fillStyle = "#222b38"; ctx.fillRect(IX, IY + bld.v0, bld.u1, HOR - bld.v0);
     ctx.fillStyle = "#2a3446"; ctx.fillRect(IX + car.u0, IY + car.v0, car.u1 - car.u0, car.v1 - car.v0);
     ctx.fillStyle = "#9aa7b4"; ctx.font = "11px -apple-system, sans-serif";
-    ctx.fillText("building", IX + 80, IY + 70); ctx.fillText("car (12 m)", IX + 330, IY + 118); ctx.fillText("road", IX + 600, IY + 200);
+    ctx.fillText(L("building", "建築物"), IX + 80, IY + 70); ctx.fillText(L("car (12 m)", "車輛（12 m）"), IX + 330, IY + 118); ctx.fillText(L("road", "道路"), IX + 600, IY + 200);
   }
   function draw() {
     ctx.clearRect(0, 0, W, H);
@@ -100,7 +100,7 @@ const g = (d, m, s) => Math.exp(-((d - m) ** 2) / (2 * s * s));
     if (mode === 0) { for (let c = 0; c <= NC; c++) { ctx.beginPath(); ctx.moveTo(IX + c * CS, IY); ctx.lineTo(IX + c * CS, IY + IH); ctx.stroke(); }
       for (let r = 0; r <= NR; r++) { ctx.beginPath(); ctx.moveTo(IX, IY + r * CS); ctx.lineTo(IX + IW, IY + r * CS); ctx.stroke(); } }
     ctx.fillStyle = "#9aa7b4"; ctx.font = "12px -apple-system, sans-serif";
-    ctx.fillText(`image 256×704 → feature grid 16×44 · ${labeled}/${NC * NR} cells (${Math.round((100 * labeled) / (NC * NR))}%) have a depth label`, IX, IY + IH + 18);
+    ctx.fillText(L(`image 256×704 → feature grid 16×44 · ${labeled}/${NC * NR} cells (${Math.round((100 * labeled) / (NC * NR))}%) have a depth label`, `影像 256×704 → 特徵網格 16×44 · ${labeled}/${NC * NR} 個單元（${Math.round((100 * labeled) / (NC * NR))}%）有深度標籤`), IX, IY + IH + 18);
     // bin panel
     const PX = IX, PY = 310, PW = IW, PH = 110;
     ctx.strokeStyle = "#2b3340"; ctx.strokeRect(PX, PY, PW, PH);
@@ -113,13 +113,14 @@ const g = (d, m, s) => Math.exp(-((d - m) ** 2) / (2 * s * s));
       if (isFinite(z)) {
         const k = Math.min(NB - 1, Math.floor((z - BD.min) / BD.step));
         ctx.fillStyle = "#7ee7c7"; ctx.fillRect(PX + k * bw, PY + 8, Math.max(2, bw), PH - 12);
-        msg.innerHTML = `Cell (row ${r}, col ${c}): min-pooled depth <b>${z.toFixed(2)} m</b> → bin <b>${k}</b> of 112. Target = one-hot at that bin.`;
-      } else msg.innerHTML = `Cell (row ${r}, col ${c}): <b>no LiDAR point</b>, so this cell is masked out of the depth loss.`;
+        msg.innerHTML = L(`Cell (row ${r}, col ${c}): min-pooled depth <b>${z.toFixed(2)} m</b> → bin <b>${k}</b> of 112. Target = one-hot at that bin.`, `單元（第 ${r} 列，第 ${c} 欄）：min-pool 後深度 <b>${z.toFixed(2)} m</b> → 112 個區間中的第 <b>${k}</b> 個。標籤 = 該區間的 one-hot。`);
+      } else msg.innerHTML = L(`Cell (row ${r}, col ${c}): <b>no LiDAR point</b>, so this cell is masked out of the depth loss.`, `單元（第 ${r} 列，第 ${c} 欄）：<b>沒有 LiDAR 點</b>，因此這個單元不計入深度損失。`);
     }
     ctx.fillStyle = "#9aa7b4";
-    ctx.fillText("one-hot depth target over 112 bins (2 m … 58 m)", PX + 6, PY + 16);
+    ctx.fillText(L("one-hot depth target over 112 bins (2 m … 58 m)", "112 個區間（2 m … 58 m）上的 one-hot 深度標籤"), PX + 6, PY + 16);
     for (let d = 10; d <= 50; d += 10) ctx.fillText(d + "m", PX + ((d - BD.min) / (BD.max - BD.min)) * PW - 10, PY + PH + 16);
   }
+  document.addEventListener("langchange", draw);
   draw();
 })();
 
@@ -151,10 +152,10 @@ const g = (d, m, s) => Math.exp(-((d - m) ** 2) / (2 * s * s));
     ctx.strokeStyle = "#7ee7c7"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(plane, cy - yi); ctx.lineTo(plane, cy + yi); ctx.stroke(); ctx.lineWidth = 1;
     ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ph, cy, 4, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#9aa7b4"; ctx.font = "11px -apple-system, sans-serif";
-    ctx.fillText("image plane", plane - 30, cy + 98); ctx.fillText("pinhole", ph - 18, cy - 10);
+    ctx.fillText(L("image plane", "成像平面"), plane - 30, cy + 98); ctx.fillText(L("pinhole", "針孔"), ph - 18, cy - 10);
     ctx.fillText("f", (plane + ph) / 2 - 2, cy + 16); ctx.fillText("Z", (ph + ox) / 2, cy + 16);
-    ctx.fillText("1.5 m object", ox - 30, cy - half - 8);
+    ctx.fillText(L("1.5 m object", "1.5 m 物體"), ox - 30, cy - half - 8);
     ctx.fillText("h = f·H / Z", 20, 20);
   }
-  [zEl, fEl].forEach((el) => el.addEventListener("input", draw)); draw();
+  [zEl, fEl].forEach((el) => el.addEventListener("input", draw)); document.addEventListener("langchange", draw); draw();
 })();

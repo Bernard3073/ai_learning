@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="title-zh" content="Lift to BEV · LSS 與 BEVDepth · 注意力圖譜" />
+  <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
   <title>Lift to BEV · LSS & BEVDepth · Attention Atlas</title>
   <meta name="description" content="A graphical, interactive explanation of Lift-Splat-Shoot (LSS) and BEVDepth for camera-only bird's-eye-view perception." />
   <link rel="stylesheet" href="assets/style.css" />
@@ -13,6 +15,7 @@
   <aside id="sidebar"></aside>
   <main>
     <article>
+      <div class="lang-en">
       <div class="hero">
         <div class="eyebrow">A visual guide to depth-based BEV</div>
         <h1>Lift to BEV: <span class="gradient">LSS &amp; BEVDepth</span></h1>
@@ -33,6 +36,28 @@
       </div>
 
       <h2>The one-picture summary</h2>
+      </div>
+      <div class="lang-zh">
+      <div class="hero">
+        <div class="eyebrow">深度式 BEV 的視覺化指南</div>
+        <h1>Lift to BEV：<span class="gradient">LSS 與 BEVDepth</span></h1>
+        <p class="lead">
+          要如何把六張平面的相機影像，變成一張車輛周圍世界的俯視地圖？
+          <strong>Lift-Splat-Shoot</strong> 的答案是：<em>為每個像素猜一個深度分佈，再把特徵推送到 3D 中</em>。
+          <strong>BEVDepth</strong> 隨後指出這些猜測大多是錯的，並以 LiDAR 監督與相機感知深度修正了它們。
+        </p>
+        <div class="pills" style="justify-content:center">
+          <span class="pill">多相機</span>
+          <span class="pill">類別式深度</span>
+          <span class="pill">視錐點雲</span>
+          <span class="pill">柱體 / 體素池化</span>
+          <span class="pill">深度監督</span>
+          <span class="pill">nuScenes</span>
+        </div>
+      </div>
+
+      <h2>一張圖看懂</h2>
+      </div>
       <figure>
         <svg viewBox="0 0 760 300" role="img" aria-label="Depth-based BEV pipeline: image to frustum to BEV">
           <defs>
@@ -97,13 +122,15 @@
           <text class="dgm-text-sm" x="335" y="280" text-anchor="middle">with projected LiDAR + camera-aware</text>
           <path class="dgm-line-2" d="M335 245 L335 222" marker-end="url(#ar)" stroke-dasharray="4 3"/>
         </svg>
-        <figcaption>Both papers share the same skeleton: Lift each pixel into a frustum of depth-weighted features, then
-          Splat the frustum onto a BEV grid. BEVDepth keeps the skeleton and makes the depth reliable.</figcaption>
+        <figcaption><span class="lang-en">Both papers share the same skeleton: Lift each pixel into a frustum of depth-weighted features, then
+          Splat the frustum onto a BEV grid. BEVDepth keeps the skeleton and makes the depth reliable.</span><span class="lang-zh">兩篇論文共用同一個骨架：把每個像素 Lift 成一個以深度加權的特徵視錐，再把視錐
+          Splat 到 BEV 網格上。BEVDepth 保留這個骨架，並讓深度變得可靠。</span></figcaption>
       </figure>
 
+      <div class="lang-en">
       <h2>Read in order</h2>
       <a class="path-card" href="lss.html">
-        <span class="num">1</span>
+        <span class="num">5</span>
         <div>
           <h3>Lift-Splat-Shoot (Philion &amp; Fidler, ECCV 2020)</h3>
           <p>Categorical depth per pixel, the outer-product "lift", frustum-to-pillar "splat" with the cumsum
@@ -111,15 +138,36 @@
         </div>
       </a>
       <a class="path-card" href="bevdepth.html">
-        <span class="num">2</span>
+        <span class="num">6</span>
         <div>
           <h3>BEVDepth (Li et al., AAAI 2023)</h3>
           <p>Why implicitly learned depth fails, explicit LiDAR depth supervision, the camera-aware DepthNet,
             the depth refinement module, efficient voxel pooling, and multi-frame fusion.</p>
         </div>
       </a>
-
-      <h2 id="compare">LSS vs BEVDepth vs BEVFormer</h2>
+      </div>
+      <div class="lang-zh">
+      <h2>依序閱讀</h2>
+      <a class="path-card" href="lss.html">
+        <span class="num">5</span>
+        <div>
+          <h3>Lift-Splat-Shoot（Philion &amp; Fidler，ECCV 2020）</h3>
+          <p>每個像素的類別式深度、外積形式的「lift」、搭配 cumsum 技巧的視錐到柱體「splat」，
+            以及在模板軌跡上進行的「shoot」規劃。附互動式深度與 splat 示範。</p>
+        </div>
+      </a>
+      <a class="path-card" href="bevdepth.html">
+        <span class="num">6</span>
+        <div>
+          <h3>BEVDepth（Li 等人，AAAI 2023）</h3>
+          <p>為什麼隱式學習的深度會失敗、顯式的 LiDAR 深度監督、相機感知 DepthNet、
+            深度精修模組、高效體素池化，以及多幀融合。</p>
+        </div>
+      </a>
+      </div>
+      <div id="compare"></div>
+      <div class="lang-en">
+      <h2>LSS vs BEVDepth vs BEVFormer</h2>
       <p>Depth-based methods <strong>push</strong> image features out into 3D. Query-based methods like BEVFormer
         <strong>pull</strong> features into BEV cells with attention. The table puts the three side by side.</p>
       <table>
@@ -139,8 +187,35 @@
         along the ray. BEVDepth sharpens that distribution, which is why its BEV features are crisper and its boxes
         better localized.
       </div>
+      </div>
+      <div class="lang-zh">
+      <h2>LSS vs BEVDepth vs BEVFormer</h2>
+      <p>深度式方法把影像特徵<strong>推（push）</strong>到 3D 中；像 BEVFormer 這類以 query 為基礎的方法，
+        則用注意力把特徵<strong>拉（pull）</strong>進 BEV 單元。下表將三者並列比較。</p>
+      <table>
+        <tr><th></th><th>LSS</th><th>BEVDepth</th><th>BEVFormer</th></tr>
+        <tr><td>影像 → BEV</td><td>推：深度分佈 × 特徵</td><td>推：同上，但深度有監督</td><td>拉：BEV queries + deformable cross-attn</td></tr>
+        <tr><td>深度訊號</td><td>隱式（只來自任務損失）</td><td>顯式 LiDAR 深度（僅訓練時）</td><td>無（幾何在注意力中學得）</td></tr>
+        <tr><td>相機參數的用途</td><td>放置視錐點</td><td>放置點<em>並且</em>作為 DepthNet 的輸入</td><td>投影參考點</td></tr>
+        <tr><td>BEV 池化</td><td>排序 + cumsum 技巧</td><td>CUDA 體素池化（每個點一個執行緒）</td><td>不適用（注意力）</td></tr>
+        <tr><td>時序</td><td>單幀</td><td>多幀視錐對齊</td><td>對 BEV 歷史做 temporal self-attention</td></tr>
+        <tr><td>主要任務</td><td>BEV 分割 + 規劃</td><td>3D 物體偵測（CenterPoint 偵測頭）</td><td>3D 偵測 + 地圖分割</td></tr>
+      </table>
 
+      <div class="callout tip">
+        <span class="tag">關鍵直覺</span>
+        一個像素只告訴你一條<em>射線</em>，而不是一個點。LSS 的做法是避險：把像素的特徵沿整條射線散佈，
+        並以預測的深度分佈加權。如果分佈很平坦，特徵就會沿射線被抹開。BEVDepth 讓這個分佈變得更尖銳，
+        這就是它的 BEV 特徵更清晰、邊界框定位更準的原因。
+      </div>
+      </div>
+
+      <div class="lang-en">
       <h2>Lineage</h2>
+      </div>
+      <div class="lang-zh">
+      <h2>發展脈絡</h2>
+      </div>
       <figure>
         <svg viewBox="0 0 760 120" role="img" aria-label="Timeline of depth-based BEV methods">
           <path class="dgm-line" d="M30 60 H730"/>
@@ -152,12 +227,20 @@
             <circle cx="690" cy="60" r="6" fill="#9aa7b4"/><text class="dgm-title" x="690" y="40" text-anchor="middle">BEVFusion</text><text class="dgm-text-sm" x="690" y="90" text-anchor="middle">2022 · + LiDAR branch</text>
           </g>
         </svg>
-        <figcaption>LSS's lift-splat view transform became the backbone of a whole family of camera-only BEV detectors.</figcaption>
+        <figcaption><span class="lang-en">LSS's lift-splat view transform became the backbone of a whole family of camera-only BEV detectors.</span><span class="lang-zh">LSS 的 lift-splat 視角轉換，成為一整個純相機 BEV 偵測器家族的骨幹。</span></figcaption>
       </figure>
 
+      <div class="lang-en">
       <div class="page-nav">
         <a href="streampetr.html"><span>← Previous</span> 4 · StreamPETR</a>
         <a class="next" href="lss.html"><span>Next →</span> 5 · Lift-Splat-Shoot</a>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <div class="page-nav">
+        <a href="streampetr.html"><span>← 上一頁</span> 4 · StreamPETR</a>
+        <a class="next" href="lss.html"><span>下一頁 →</span> 5 · Lift-Splat-Shoot</a>
+      </div>
       </div>
     </article>
   </main>
