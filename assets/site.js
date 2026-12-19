@@ -121,7 +121,7 @@ function buildSidebar() {
   if (!aside) return;
 
   let html = `<a class="brand" href="index.html">
-      <span class="logo">∑</span> ${bi("Attention&nbsp;Atlas", "注意力圖譜")}
+      <span class="logo">∑</span> ${bi("ML&nbsp;Study&nbsp;Notes", "機器學習筆記")}
     </a>`;
 
   for (const g of NAV) {

@@ -1,4 +1,4 @@
-"""Build the Fundamentals pages of Attention Atlas from the Obsidian notes.
+"""Build the Fundamentals pages of ML Study Notes from the Obsidian notes.
 
 usage: python3 tools/build_fundamentals.py "<vault>/machine learning/1 - Fundamentals"
 
@@ -236,8 +236,8 @@ def build(notes_dir):
         se, sz = sections(en), sections(zh)
         assert len(se) == len(sz), (note, len(se), len(sz))
         num = "" if k == 0 else "F%d · " % k
-        title_en = "%s%s · Attention Atlas" % (num, t_en)
-        title_zh = "%s%s · 注意力圖譜" % (num, t_zh)
+        title_en = "%s%s · ML Study Notes" % (num, t_en)
+        title_zh = "%s%s · 機器學習筆記" % (num, t_zh)
         body = ['      <div class="eyebrow">%s</div>' % bi(
             "Fundamentals" + (" · Chapter F%d" % k if k else ""), "機器學習基礎" + (" · 第 F%d 章" % k if k else ""))]
         body.append("      <h1>%s</h1>" % bi(num + t_en, num + t_zh))
