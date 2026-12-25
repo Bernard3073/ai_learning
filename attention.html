@@ -21,8 +21,7 @@
       <p class="lead">
         "Attention" is one idea with many costumes. Here we build it from scratch, then walk the family tree —
         self, cross, masked, multi-head — and finish with the <strong>efficient variants</strong> that make
-        vision and 3D perception tractable. Deformable attention in particular is the engine inside BEVFormer
-        and StreamPETR.
+        vision and 3D perception tractable. Deformable attention in particular is the engine inside BEVFormer.
       </p>
       </div>
       <div class="lang-zh">
@@ -31,7 +30,7 @@
       <p class="lead">
         「注意力」是一個換上許多不同裝扮的概念。我們先從零把它建立起來，再走過整個家族——
         self、cross、masked、multi-head——最後介紹讓視覺與 3D 感知變得可行的<strong>高效變體</strong>。
-        其中 deformable attention 正是 BEVFormer 與 StreamPETR 內部的引擎。
+        其中 deformable attention 正是 BEVFormer 內部的引擎。
       </p>
       </div>
 
@@ -84,6 +83,23 @@
         </svg>
         <figcaption><span class="lang-en">Q·Kᵀ → scale → softmax → weighted sum of V. The softmax row is the “attention map”.</span><span class="lang-zh">Q·Kᵀ → 縮放 → softmax → 對 V 加權總和。softmax 的每一列就是「注意力圖」。</span></figcaption>
       </figure>
+
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Q, K, V by hand</span><span class="lang-zh">手算 Q、K、V</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels"><canvas id="qkvBars" role="img" aria-label="Q, K, V by hand"></canvas><canvas id="qkvMap" role="img" aria-label="Q, K, V by hand"></canvas></div>
+        <div class="controls">
+          <div class="btn-row" id="qkvTok"></div>
+        </div>
+        <div class="readout"><span class="lang-en">Pick a word (or click a row of the map). “it” scores highest with “cat”, so its output is mostly the value of “cat”. The 4-number vectors are hand-made for illustration; the arithmetic is real.</span><span class="lang-zh">選一個字（或點選注意力圖的一列）。「it」與「cat」的分數最高，因此輸出大多來自「cat」的 value。這些 4 維向量是為了說明而手工設計的，但計算過程是真實的。</span></div>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Why divide by √dₖ?</span><span class="lang-zh">為什麼要除以 √dₖ？</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels"><canvas id="sclRaw" role="img" aria-label="Why divide by √dₖ?"></canvas><canvas id="sclFix" role="img" aria-label="Why divide by √dₖ?"></canvas></div>
+        <div class="controls">
+          <label><span class="lang-en">Key size dₖ</span><span class="lang-zh">Key 維度 dₖ</span> <input type="range" id="sclD" min="2" max="10" step="1" value="6"><output id="sclDOut" for="sclD"></output></label>
+        </div>
+        <div class="readout"><span class="lang-en">Raw scores spread out with a standard deviation of about √dₖ = <b data-out="sclStd"></b>. Largest softmax gradient p(1−p): <b data-out="sclG1"></b> unscaled, <b data-out="sclG2"></b> scaled. Push dₖ up and the left side collapses to one key, so almost no gradient is left to learn from.</span><span class="lang-zh">原始分數的標準差約為 √dₖ = <b data-out="sclStd"></b>。softmax 的最大梯度 p(1−p)：未縮放 <b data-out="sclG1"></b>，縮放後 <b data-out="sclG2"></b>。把 dₖ 調大，左圖會塌縮到單一 key，幾乎沒有梯度可以學習。</span></div>
+      </div>
 
       <div class="lang-en">
       <div class="code-label">PyTorch · scaled dot-product attention</div>
@@ -139,6 +155,15 @@ def attention(q, k, v, mask=None):
         <figcaption><span class="lang-en">Project into h subspaces, attend independently, concatenate, project out. BEVFormer/StreamPETR use 8 heads.</span><span class="lang-zh">投影到 h 個子空間、各自獨立做注意力、串接、再投影輸出。BEVFormer/StreamPETR 使用 8 個 head。</span></figcaption>
       </figure>
 
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Four heads, four kinds of relationship</span><span class="lang-zh">四個 head，四種關係</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels four"><canvas id="head0" role="img" aria-label="Four heads, four kinds of relationship"></canvas><canvas id="head1" role="img" aria-label="Four heads, four kinds of relationship"></canvas><canvas id="head2" role="img" aria-label="Four heads, four kinds of relationship"></canvas><canvas id="head3" role="img" aria-label="Four heads, four kinds of relationship"></canvas></div>
+        <div class="controls">
+          <div class="btn-row" id="headTok"></div>
+        </div>
+        <div class="readout"><span class="lang-en">Each head has its own Q and K projections, so it can look for something different. These patterns are idealised; real heads are usually messier.</span><span class="lang-zh">每個 head 都有自己的 Q、K 投影，因此能尋找不同的東西。這些圖樣是理想化的，真實的 head 通常更雜亂。</span></div>
+      </div>
+
       <div class="lang-en">
       <h2>Self-attention vs. cross-attention</h2>
       <div class="grid">
@@ -156,7 +181,7 @@ def attention(q, k, v, mask=None):
         </div>
       </div>
       <div class="callout">
-        <span class="tag">Remember this for Chapter 3 &amp; 4</span>
+        <span class="tag">Remember this for Chapters 4–8</span>
         In 3D perception the “queries” become <strong>learnable objects</strong> (DETR/StreamPETR) or a
         <strong>BEV grid</strong> (BEVFormer), and the keys/values are <strong>image features from
         multiple cameras</strong>. The mechanism is identical — only the source of Q/K/V changes.
@@ -179,12 +204,17 @@ def attention(q, k, v, mask=None):
         </div>
       </div>
       <div class="callout">
-        <span class="tag">第 3、4 章會用到</span>
+        <span class="tag">第 4–8 章會用到</span>
         在 3D 感知中，「queries」變成<strong>可學習的物體</strong>（DETR/StreamPETR）或一個
         <strong>BEV 網格</strong>（BEVFormer），而 keys/values 則是<strong>來自多個相機的影像特徵</strong>。
         機制完全相同——改變的只是 Q/K/V 的來源。
       </div>
       </div>
+
+      <figure>
+        <div class="panels"><svg viewBox="0 0 340 220" role="img" aria-label="Self-attention shape"><defs><marker id="ahself-attention3" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9aa7b4"/></marker></defs><text class="dgm-title lang-en" x="170" y="20" text-anchor="middle">Self-attention: n × n</text><text class="dgm-title lang-zh" x="170" y="20" text-anchor="middle">Self-attention：n × n</text><rect class="dgm-accent" x="20" y="90" width="90" height="40" rx="7"/><text class="dgm-text" x="65.0" y="114.0" text-anchor="middle">X (n)</text><path class="dgm-line" d="M110 100 L200 62" marker-end="url(#ahself-attention3)"/><path class="dgm-line" d="M110 110 L200 110" marker-end="url(#ahself-attention3)"/><path class="dgm-line" d="M110 120 L200 158" marker-end="url(#ahself-attention3)"/><rect class="dgm-accent" x="205" y="44" width="50" height="34" rx="7"/><text class="dgm-text" x="230.0" y="65.0" text-anchor="middle">Q</text><rect class="dgm-accent" x="205" y="93" width="50" height="34" rx="7"/><text class="dgm-text" x="230.0" y="114.0" text-anchor="middle">K</text><rect class="dgm-accent" x="205" y="142" width="50" height="34" rx="7"/><text class="dgm-text" x="230.0" y="163.0" text-anchor="middle">V</text><text class="dgm-text-sm lang-en" x="170" y="206" text-anchor="middle">one source, tokens read each other</text><text class="dgm-text-sm lang-zh" x="170" y="206" text-anchor="middle">單一來源，token 彼此讀取</text></svg><svg viewBox="0 0 340 220" role="img" aria-label="Cross-attention shape"><defs><marker id="ahcross-attention4" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9aa7b4"/></marker></defs><text class="dgm-title lang-en" x="170" y="20" text-anchor="middle">Cross-attention: n × m</text><text class="dgm-title lang-zh" x="170" y="20" text-anchor="middle">Cross-attention：n × m</text><rect class="dgm-accent" x="20" y="42" width="110" height="40" rx="7"/><text class="dgm-text lang-en" x="75.0" y="66.0" text-anchor="middle">queries (n)</text><text class="dgm-text lang-zh" x="75.0" y="66.0" text-anchor="middle">queries（n）</text><rect class="dgm-accent2" x="20" y="118" width="110" height="40" rx="7"/><text class="dgm-text lang-en" x="75.0" y="142.0" text-anchor="middle">features (m)</text><text class="dgm-text lang-zh" x="75.0" y="142.0" text-anchor="middle">特徵（m）</text><path class="dgm-line" d="M130 62 L200 62" marker-end="url(#ahcross-attention4)"/><path class="dgm-line" d="M130 132 L200 114" marker-end="url(#ahcross-attention4)"/><path class="dgm-line" d="M130 144 L200 158" marker-end="url(#ahcross-attention4)"/><rect class="dgm-accent" x="205" y="44" width="50" height="34" rx="7"/><text class="dgm-text" x="230.0" y="65.0" text-anchor="middle">Q</text><rect class="dgm-accent2" x="205" y="93" width="50" height="34" rx="7"/><text class="dgm-text" x="230.0" y="114.0" text-anchor="middle">K</text><rect class="dgm-accent2" x="205" y="142" width="50" height="34" rx="7"/><text class="dgm-text" x="230.0" y="163.0" text-anchor="middle">V</text><text class="dgm-text-sm lang-en" x="170" y="206" text-anchor="middle">two sources, queries read the features</text><text class="dgm-text-sm lang-zh" x="170" y="206" text-anchor="middle">兩個來源，queries 讀取特徵</text></svg></div>
+        <figcaption><span class="lang-en">Same formula, different wiring. Only the origin of Q changes.</span><span class="lang-zh">公式相同，接線不同，改變的只有 Q 的來源。</span></figcaption>
+      </figure>
 
       <div class="lang-en">
       <h2>Masked (causal) attention</h2>
@@ -203,6 +233,17 @@ mask = torch.tril(torch.ones(seq, seq))   # lower-triangular 1s
 # position i can attend to j only if j <= i
 # scores.masked_fill(mask == 0, -inf) -> softmax zeros out the future
 </code></pre>
+
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">The causal mask</span><span class="lang-zh">因果遮罩</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <p class="try"><span class="lang-en">Turn the mask off and watch red weights appear on future words.</span><span class="lang-zh">關掉遮罩，看看未來的字上出現的紅色權重。</span></p>
+        <div class="panels"><canvas id="mskScore" role="img" aria-label="The causal mask"></canvas><canvas id="mskW" role="img" aria-label="The causal mask"></canvas></div>
+        <div class="controls">
+          <label><span class="lang-en">Current token</span><span class="lang-zh">目前的 token</span> <input type="range" id="mskPos" min="1" max="6" step="1" value="3"><output id="mskPosOut" for="mskPos"></output></label>
+          <label class="chk"><input type="checkbox" id="mskOn" checked> <span class="lang-en">Apply mask</span><span class="lang-zh">套用遮罩</span></label>
+        </div>
+        <div class="readout" id="mskOut" aria-live="polite"></div>
+      </div>
 
       <div class="lang-en">
       <h2>The efficiency problem</h2>
@@ -277,6 +318,16 @@ mask = torch.tril(torch.ones(seq, seq))   # lower-triangular 1s
           以雙線性插值取樣 K 個點（綠色）。</span></figcaption>
       </figure>
 
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Deformable attention, step by step</span><span class="lang-zh">逐步看 deformable attention</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels"><canvas id="defMap" role="img" aria-label="Deformable attention, step by step"></canvas><canvas id="defZoom" role="img" aria-label="Deformable attention, step by step"></canvas></div>
+        <div class="controls">
+          <label><span class="lang-en">Sampling points K</span><span class="lang-zh">取樣點數 K</span> <input type="range" id="defK" min="1" max="8" step="1" value="4"><output id="defKOut" for="defK"></output></label>
+          <label><span class="lang-en">Training progress</span><span class="lang-zh">訓練進度</span> <input type="range" id="defT" min="0" max="100" step="5" value="0"><output id="defTOut" for="defT"></output></label>
+        </div>
+        <div class="readout"><span class="lang-en">Locations read: <b data-out="defCnt"></b>. Output Σ A·x(p+Δp) = <b data-out="defOut"></b>. Drag the training slider: the offsets start as a ring around the reference and learn to move onto the object. Dot size shows the weight A.</span><span class="lang-zh">讀取的位置：<b data-out="defCnt"></b>。輸出 Σ A·x(p+Δp) = <b data-out="defOut"></b>。拖曳訓練進度：偏移量一開始是圍繞參考點的一圈，之後學會移到物體上。圓點大小代表權重 A。</span></div>
+      </div>
+
       <div class="lang-en">
       <div class="code-label">PyTorch · deformable sampling, conceptually</div>
       </div>
@@ -342,6 +393,16 @@ def deformable_sample(feat, ref_pts, offsets, weights):
         在 PyTorch 中透過 <code>F.scaled_dot_product_attention</code> 自動啟用。</p>
       </div>
 
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Who does one query look at?</span><span class="lang-zh">一個 query 會看哪些位置？</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <p class="try"><span class="lang-en">Click the grid to move the query.</span><span class="lang-zh">點選網格來移動 query。</span></p>
+        <div class="panels"><canvas id="patGrid" role="img" aria-label="Who does one query look at?"></canvas><canvas id="patCost" role="img" aria-label="Who does one query look at?"></canvas></div>
+        <div class="controls">
+          <div class="btn-row" id="patMode"><button class="btn on" data-v="full"><span class="lang-en">Global</span><span class="lang-zh">全域</span></button><button class="btn" data-v="win"><span class="lang-en">Window</span><span class="lang-zh">視窗</span></button><button class="btn" data-v="shift"><span class="lang-en">Shifted window</span><span class="lang-zh">平移視窗</span></button><button class="btn" data-v="def"><span class="lang-en">Deformable</span><span class="lang-zh">Deformable</span></button></div>
+        </div>
+        <div class="readout" id="patNote" aria-live="polite"></div>
+      </div>
+
       <div class="lang-en">
       <h2>Cheat-sheet</h2>
       <table>
@@ -350,7 +411,7 @@ def deformable_sample(feat, ref_pts, offsets, weights):
           <tr><td>Scaled dot-product</td><td>all-pairs softmax</td><td>O(n²)</td><td>everywhere (the base)</td></tr>
           <tr><td>Multi-head</td><td>parallel subspaces</td><td>O(n²)</td><td>every Transformer</td></tr>
           <tr><td>Cross-attention</td><td>Q≠K/V source</td><td>O(n·m)</td><td>DETR, StreamPETR decoder</td></tr>
-          <tr><td>Deformable</td><td>sample K points</td><td>O(n·K)</td><td><strong>BEVFormer, StreamPETR</strong></td></tr>
+          <tr><td>Deformable</td><td>sample K points</td><td>O(n·K)</td><td><strong>Deformable DETR, BEVFormer</strong></td></tr>
           <tr><td>Windowed (Swin)</td><td>local windows</td><td>O(n·w)</td><td>vision backbones</td></tr>
           <tr><td>FlashAttention</td><td>tiled exact softmax</td><td>O(n²) time, O(n) mem</td><td>fast training/inference</td></tr>
         </tbody>
@@ -364,7 +425,7 @@ def deformable_sample(feat, ref_pts, offsets, weights):
           <tr><td>Scaled dot-product</td><td>所有配對做 softmax</td><td>O(n²)</td><td>到處都是（基礎）</td></tr>
           <tr><td>Multi-head</td><td>平行的子空間</td><td>O(n²)</td><td>每個 Transformer</td></tr>
           <tr><td>Cross-attention</td><td>Q 與 K/V 來源不同</td><td>O(n·m)</td><td>DETR、StreamPETR 解碼器</td></tr>
-          <tr><td>Deformable</td><td>取樣 K 個點</td><td>O(n·K)</td><td><strong>BEVFormer、StreamPETR</strong></td></tr>
+          <tr><td>Deformable</td><td>取樣 K 個點</td><td>O(n·K)</td><td><strong>Deformable DETR、BEVFormer</strong></td></tr>
           <tr><td>視窗式（Swin）</td><td>局部視窗</td><td>O(n·w)</td><td>視覺骨幹網路</td></tr>
           <tr><td>FlashAttention</td><td>分塊的精確 softmax</td><td>時間 O(n²)，記憶體 O(n)</td><td>快速訓練 / 推論</td></tr>
         </tbody>
@@ -374,13 +435,13 @@ def deformable_sample(feat, ref_pts, offsets, weights):
       <div class="lang-en">
       <div class="page-nav">
         <a href="transformer.html"><span>← Previous</span> 1 · Transformer Architecture</a>
-        <a class="next" href="bevformer.html"><span>Next →</span> 3 · BEVFormer</a>
+        <a class="next" href="modern-transformer.html"><span>Next →</span> 3 · Modern Transformers</a>
       </div>
       </div>
       <div class="lang-zh">
       <div class="page-nav">
         <a href="transformer.html"><span>← 上一頁</span> 1 · Transformer 架構</a>
-        <a class="next" href="bevformer.html"><span>下一頁 →</span> 3 · BEVFormer</a>
+        <a class="next" href="modern-transformer.html"><span>下一頁 →</span> 3 · 現代 Transformer</a>
       </div>
       </div>
     </article>
@@ -390,5 +451,6 @@ def deformable_sample(feat, ref_pts, offsets, weights):
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
   <script src="assets/site.js"></script>
+  <script src="assets/perception.js"></script>
 </body>
 </html>

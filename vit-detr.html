@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="title-zh" content="4 · Vision Transformer 與 DETR · 機器學習筆記" />
+  <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
+  <title>4 · Vision Transformers &amp; DETR · ML Study Notes</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+</head>
+<body>
+  <button class="menu-toggle" aria-label="Menu">☰</button>
+  <aside id="sidebar"></aside>
+  <main>
+    <article>
+      <div class="lang-en">
+      <div class="eyebrow">Chapter 4 · Foundations</div>
+      <h1>Vision Transformers &amp; DETR</h1>
+      </div>
+      <div class="lang-zh">
+      <div class="eyebrow">第 4 章 · 基礎</div>
+      <h1>Vision Transformer 與 DETR</h1>
+      </div>
+      <div class="lang-en">
+<p class="lead">Two steps take the Transformer from text to 3D perception. <strong>ViT</strong> turns an image into tokens. <strong>DETR</strong> turns detection into a question asked by <strong>object queries</strong>. BEVFormer, PETR and StreamPETR all build on the second idea.</p>
+<h2>ViT: an image is a sequence of patches</h2>
+<p>Cut the image into \(P\times P\) patches, flatten each one, and project it linearly to <code>d_model</code>. Add a position embedding and feed the sequence to a standard encoder. A 224×224 image with \(P=16\) gives \(14 \times 14 = 196\) tokens.</p>
+      </div>
+      <div class="lang-zh">
+<p class="lead">從文字走到 3D 感知需要兩步。<strong>ViT</strong> 把影像變成 token；<strong>DETR</strong> 把偵測變成由 <strong>object queries</strong> 提出的問題。BEVFormer、PETR 與 StreamPETR 都建立在第二個想法之上。</p>
+<h2>ViT：影像就是一串 patch</h2>
+<p>把影像切成 \(P\times P\) 的 patch，逐一攤平並線性投影到 <code>d_model</code>，加上位置嵌入後送進標準的編碼器。224×224 的影像在 \(P=16\) 時會得到 \(14 \times 14 = 196\) 個 token。</p>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">From image to tokens</span><span class="lang-zh">從影像到 token</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels"><canvas id="vitImg" role="img" aria-label="From image to tokens"></canvas><canvas id="vitTok" role="img" aria-label="From image to tokens"></canvas></div>
+        <div class="controls">
+          <div class="btn-row" id="vitP"><button class="btn" data-v="32"><span class="lang-en">32×32 patches</span><span class="lang-zh">32×32 patch</span></button><button class="btn on" data-v="16"><span class="lang-en">16×16 patches</span><span class="lang-zh">16×16 patch</span></button><button class="btn" data-v="8"><span class="lang-en">8×8 patches</span><span class="lang-zh">8×8 patch</span></button></div>
+        </div>
+        <div class="readout"><span class="lang-en">Tokens: <b data-out="vitN"></b> · numbers in one patch: <b data-out="vitD"></b> · attention pairs: <b data-out="vitC"></b> · selected token: #<b data-out="vitK"></b>. Halving the patch size gives 4× the tokens and 16× the attention pairs.</span><span class="lang-zh">Token 數：<b data-out="vitN"></b> · 每個 patch 的數值個數：<b data-out="vitD"></b> · 注意力配對數：<b data-out="vitC"></b> · 選取的 token：第 <b data-out="vitK"></b> 個。patch 邊長減半，token 變 4 倍，注意力配對變 16 倍。</span></div>
+      </div>
+      <pre><code class="language-python">import torch, torch.nn as nn
+
+class PatchEmbed(nn.Module):
+    def __init__(self, img=224, patch=16, dim=768):
+        super().__init__()
+        self.proj = nn.Conv2d(3, dim, kernel_size=patch, stride=patch)   # = flatten + linear per patch
+        self.pos = nn.Parameter(torch.zeros(1, (img // patch) ** 2, dim))
+
+    def forward(self, x):                                # (B, 3, 224, 224)
+        return self.proj(x).flatten(2).transpose(1, 2) + self.pos
+
+print(PatchEmbed()(torch.randn(2, 3, 224, 224)).shape)   # torch.Size([2, 196, 768])
+</code></pre>
+      <div class="lang-en">
+<table><thead><tr><th></th><th>CNN</th><th>ViT</th></tr></thead><tbody><tr><td>Built-in assumptions</td><td>locality, translation equivariance</td><td>very few</td></tr><tr><td>Receptive field</td><td>grows layer by layer</td><td>global from layer 1</td></tr><tr><td>Small datasets</td><td>works well</td><td>needs pretraining or strong augmentation</td></tr><tr><td>Multi-scale features</td><td>natural pyramid</td><td>one scale (Swin adds a pyramid)</td></tr></tbody></table>
+<p>The multi-scale row matters for detection, so many detectors use a CNN or a hierarchical Transformer such as Swin. Plain ViTs, usually with large-scale pretraining, are used too.</p>
+<h2>DETR: detection as set prediction</h2>
+<p>Older detectors score thousands of anchor boxes and remove duplicates with NMS. DETR (Carion et al., 2020) feeds a small fixed set of learned vectors, the <strong>object queries</strong>, into a decoder:</p>
+<ol><li><strong>Self-attention</strong> among queries, so they can agree on who takes which object.</li><li><strong>Cross-attention</strong> into the image features, so each query gathers evidence.</li><li>Each query outputs one class and one box, or “no object”.</li></ol>
+<h3>Hungarian matching</h3>
+<p>Predictions have no order, so the loss first finds the cheapest <strong>one-to-one</strong> assignment \(\hat\sigma\) between ground truth and predictions:</p>
+<p>$$ \hat\sigma = \arg\min_\sigma \sum_{i} \Big[ -\hat p_{\sigma(i)}(c_i) + \lambda_{1}\lVert b_i - \hat b_{\sigma(i)}\rVert_1 + \lambda_{g}\,\mathcal L_{GIoU}(b_i, \hat b_{\sigma(i)}) \Big] $$</p>
+      </div>
+      <div class="lang-zh">
+<table><thead><tr><th></th><th>CNN</th><th>ViT</th></tr></thead><tbody><tr><td>內建假設</td><td>局部性、平移等變性</td><td>很少</td></tr><tr><td>感受野</td><td>逐層變大</td><td>第 1 層就是全域</td></tr><tr><td>小型資料集</td><td>表現良好</td><td>需要預訓練或強力的資料增強</td></tr><tr><td>多尺度特徵</td><td>天然的金字塔</td><td>單一尺度（Swin 加入金字塔）</td></tr></tbody></table>
+<p>多尺度這一列對偵測很重要，因此許多偵測器使用 CNN 或 Swin 這類階層式 Transformer。一般的 ViT 也有人使用，通常會搭配大規模預訓練。</p>
+<h2>DETR：把偵測當成集合預測</h2>
+<p>較早的偵測器會為數千個 anchor 框評分，再用 NMS 去除重複。DETR（Carion 等人，2020）則把一小組固定數量的可學習向量，也就是 <strong>object queries</strong>，送進解碼器：</p>
+<ol><li>queries 之間的 <strong>self-attention</strong>：協調誰負責哪個物體。</li><li>對影像特徵的 <strong>cross-attention</strong>：讓每個 query 蒐集證據。</li><li>每個 query 輸出一個類別與一個框，或是「沒有物體」。</li></ol>
+<h3>匈牙利匹配（Hungarian matching）</h3>
+<p>預測結果沒有順序，因此計算 loss 前要先找出標註與預測之間成本最低的<strong>一對一</strong>配對 \(\hat\sigma\)：</p>
+<p>$$ \hat\sigma = \arg\min_\sigma \sum_{i} \Big[ -\hat p_{\sigma(i)}(c_i) + \lambda_{1}\lVert b_i - \hat b_{\sigma(i)}\rVert_1 + \lambda_{g}\,\mathcal L_{GIoU}(b_i, \hat b_{\sigma(i)}) \Big] $$</p>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Bipartite matching: one query per object</span><span class="lang-zh">二分匹配：一個物體對應一個 query</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <p class="try"><span class="lang-en">Compare the two modes on the same scene. The cost here leaves out the GIoU term to keep the numbers readable.</span><span class="lang-zh">在同一個場景比較兩種模式。為了讓數字容易閱讀，這裡的成本省略了 GIoU 項。</span></p>
+        <div class="panels"><canvas id="matImg" role="img" aria-label="Bipartite matching: one query per object"></canvas><canvas id="matCost" role="img" aria-label="Bipartite matching: one query per object"></canvas></div>
+        <div class="controls">
+          <div class="btn-row" id="matMode"><button class="btn on" data-v="hun"><span class="lang-en">Hungarian (one-to-one)</span><span class="lang-zh">匈牙利（一對一）</span></button><button class="btn" data-v="near"><span class="lang-en">Everyone takes the nearest</span><span class="lang-zh">各自選最近的</span></button></div>
+          <button class="btn" id="matNew"><span class="lang-en">New scene</span><span class="lang-zh">新場景</span></button>
+        </div>
+        <div class="readout" id="matOut" aria-live="polite"></div>
+      </div>
+      <div class="lang-en">
+<h2>Deformable DETR: fixing slow training</h2>
+<p>DETR needed about 500 epochs on COCO and struggled with small objects. Both problems share a cause: <strong>dense global attention over image features</strong>. At the start every query looks at all pixels almost equally, and high-resolution maps are too expensive.</p>
+<p>Deformable DETR (Zhu et al., 2020) uses the deformable attention of <a href="attention.html">Chapter 2</a>, sampling \(K\) points on each of several feature levels. It needs about 10× fewer epochs and does better on small objects. It also introduced ideas that later chapters reuse:</p>
+<ul><li><strong>Reference points</strong>: each query carries an explicit location.</li><li><strong>Iterative refinement</strong>: each decoder layer corrects the box, and the next layer looks around the corrected spot.</li><li><strong>Two-stage queries</strong>: start queries from the encoder's best proposals instead of fixed learned vectors.</li></ul>
+      </div>
+      <div class="lang-zh">
+<h2>Deformable DETR：解決訓練緩慢</h2>
+<p>DETR 在 COCO 上需要約 500 個 epoch，對小物體的表現也不佳。兩個問題有相同的根源：<strong>對影像特徵做密集的全域注意力</strong>。一開始每個 query 幾乎平均地看所有像素，而高解析度特徵圖又太昂貴。</p>
+<p>Deformable DETR（Zhu 等人，2020）採用<a href="attention.html">第 2 章</a>的 deformable attention，在多個特徵層級各取樣 \(K\) 個點，所需 epoch 減少約 10 倍，小物體的表現也更好。它還引入了後續章節會沿用的概念：</p>
+<ul><li><strong>參考點</strong>：每個 query 都帶有明確的位置。</li><li><strong>迭代精修</strong>：每個解碼器層修正框的位置，下一層就在修正後的位置附近查看。</li><li><strong>兩階段 queries</strong>：從編碼器的最佳候選框開始，而不是固定的學習向量。</li></ul>
+      </div>
+      <figure>
+        <div class="panels"><svg viewBox="0 0 340 210" role="img" aria-label="Iterative refinement of a box"><defs><marker id="ahiterative10" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9aa7b4"/></marker></defs><text class="dgm-title lang-en" x="170" y="20" text-anchor="middle">Iterative refinement</text><text class="dgm-title lang-zh" x="170" y="20" text-anchor="middle">迭代精修</text><rect x="190" y="70" width="110" height="80" rx="4" fill="rgba(110,168,254,.25)" stroke="#6ea8fe"/><text class="dgm-text-sm lang-en" x="245" y="166" text-anchor="middle">object</text><text class="dgm-text-sm lang-zh" x="245" y="166" text-anchor="middle">物體</text><rect x="40" y="46" width="70" height="60" rx="4" fill="none" stroke="#f0a36b" stroke-width="2" stroke-dasharray="5 4" opacity="0.45"/><circle cx="75.0" cy="76.0" r="4" fill="#f0a36b"/><rect x="120" y="52" width="90" height="70" rx="4" fill="none" stroke="#f0a36b" stroke-width="2" stroke-dasharray="5 4" opacity="0.7"/><circle cx="165.0" cy="87.0" r="4" fill="#f0a36b"/><rect x="184" y="66" width="112" height="82" rx="4" fill="none" stroke="#f0a36b" stroke-width="2" stroke-dasharray="5 4" opacity="1"/><circle cx="240.0" cy="107.0" r="4" fill="#f0a36b"/><path class="dgm-line" d="M75 76 L160 86" marker-end="url(#ahiterative10)"/><path class="dgm-line" d="M165 88 L236 106" marker-end="url(#ahiterative10)"/><text class="dgm-text-sm lang-en" x="75" y="126" text-anchor="middle">layer 1</text><text class="dgm-text-sm lang-zh" x="75" y="126" text-anchor="middle">第 1 層</text><text class="dgm-text-sm lang-en" x="140" y="144" text-anchor="middle">layer 2</text><text class="dgm-text-sm lang-zh" x="140" y="144" text-anchor="middle">第 2 層</text><text class="dgm-text-sm lang-en" x="170" y="196" text-anchor="middle">each layer re-aims from the last box</text><text class="dgm-text-sm lang-zh" x="170" y="196" text-anchor="middle">每一層都從上一個框重新瞄準</text></svg></div>
+        <figcaption><span class="lang-en">The reference point moves with the box, so each layer samples features from a better place.</span><span class="lang-zh">參考點會隨著框移動，因此每一層都能從更好的位置取樣特徵。</span></figcaption>
+      </figure>
+      <div class="lang-en">
+<div class="callout tip"><span class="tag">From 2D to 3D</span>Keep the queries sparse and give them 3D reference points: that is DETR3D and PETR (<a href="detr3d-petr.html">Chapter 6</a>). Lay the queries out as a dense map: that is BEVFormer (<a href="bevformer.html">Chapter 7</a>).</div>
+<h2>Self-check</h2>
+<details class="qa"><summary>Why does DETR not need NMS?</summary><p>One-to-one matching trains exactly one query per object and pushes every other query to “no object”. Self-attention lets queries see each other, so duplicates can be suppressed inside the network.</p></details>
+<details class="qa"><summary>Why is ViT's patch embedding a convolution?</summary><p>A convolution with kernel and stride both equal to P applies the same linear layer to each non-overlapping patch. It is the same operation, written efficiently.</p></details>
+<details class="qa"><summary>Which attention in Deformable DETR stays dense?</summary><p>Self-attention among the object queries. There are only a few hundred, so n² is cheap. Only attention into the image is deformable.</p></details>
+      </div>
+      <div class="lang-zh">
+<div class="callout tip"><span class="tag">從 2D 到 3D</span>讓 queries 保持稀疏並賦予 3D 參考點，就是 DETR3D 與 PETR（<a href="detr3d-petr.html">第 6 章</a>）。把 queries 排成密集的地圖，就是 BEVFormer（<a href="bevformer.html">第 7 章</a>）。</div>
+<h2>自我檢測</h2>
+<details class="qa"><summary>為什麼 DETR 不需要 NMS？</summary><p>一對一匹配只訓練恰好一個 query 對應每個物體，並把其他 query 推向「沒有物體」。self-attention 讓 queries 看得到彼此，因此能在網路內部抑制重複。</p></details>
+<details class="qa"><summary>為什麼 ViT 的 patch embedding 可以用卷積實作？</summary><p>kernel 與 stride 都等於 P 的卷積，等於對每個不重疊的 patch 套用同一個線性層。運算相同，只是寫法更有效率。</p></details>
+<details class="qa"><summary>Deformable DETR 中哪個注意力仍是密集的？</summary><p>object queries 之間的 self-attention。只有幾百個 query，n² 很便宜。只有讀取影像的注意力才是 deformable。</p></details>
+      </div>
+
+      <div class="lang-en">
+      <div class="page-nav">
+        <a href="modern-transformer.html"><span>← Previous</span> 3 · Modern Transformers</a>
+        <a class="next" href="camera-geometry.html"><span>Next →</span> 5 · Camera Geometry &amp; 3D Metrics</a>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <div class="page-nav">
+        <a href="modern-transformer.html"><span>← 上一頁</span> 3 · 現代 Transformer</a>
+        <a class="next" href="camera-geometry.html"><span>下一頁 →</span> 5 · 相機幾何與 3D 評估指標</a>
+      </div>
+      </div>
+    </article>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <script src="assets/site.js"></script>
+  <script src="assets/perception.js"></script>
+</body>
+</html>

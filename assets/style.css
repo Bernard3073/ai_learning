@@ -353,3 +353,18 @@ table.cm td.fn { background: rgba(240,198,116,.25); color: #fff; }
 #thrMetrics i { display: block; font-size: .7rem; color: var(--text-dim); font-style: normal; }
 @media (max-width: 700px) { .thr-out { grid-template-columns: 1fr; } }
 .fund-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 10px 0 18px; }
+
+/* ============ Foundations / 3D perception demos ============ */
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 4px 16px; align-items: start; }
+.panels.four { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.panels svg { width: 100%; }
+.panels svg:only-child { max-width: 440px; margin: 0 auto; }
+.demo .try { font-size: .88rem; color: var(--text); margin: 8px 0 0; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.barrow { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; margin: 12px 0; font-size: .85rem; color: var(--text-dim); }
+.barrow b { color: #fff; font-variant-numeric: tabular-nums; }
+.barrow > div { grid-column: 1 / -1; height: 14px; background: var(--bg-card); border-radius: 4px; overflow: hidden; }
+.barrow i { display: block; height: 100%; border-radius: 4px; }
+@media (max-width: 700px) {
+  article > div > table { display: block; overflow-x: auto; }
+}

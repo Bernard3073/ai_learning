@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="title-zh" content="3 · BEVFormer · 機器學習筆記" />
+  <meta name="title-zh" content="7 · BEVFormer · 機器學習筆記" />
   <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
-  <title>3 · BEVFormer · ML Study Notes</title>
+  <title>7 · BEVFormer · ML Study Notes</title>
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
@@ -16,7 +16,7 @@
   <main>
     <article>
       <div class="lang-en">
-      <div class="eyebrow">Chapter 3 · 3D Perception</div>
+      <div class="eyebrow">Chapter 7 · 3D Perception</div>
       <h1>BEVFormer</h1>
       <p class="lead">
         <em>“Learning Bird's-Eye-View Representation from Multi-Camera Images via Spatiotemporal
@@ -30,26 +30,9 @@
         <span class="pill">Spatiotemporal</span>
         <span class="pill">nuScenes 56.9% NDS</span>
       </div>
-
-      <h2>The problem it solves</h2>
-      <p>Autonomous driving needs a top-down map of the world, but cameras give 2D perspective images. The
-        classic fix is to <strong>estimate depth</strong> and lift pixels into 3D (Lift-Splat) — but depth is
-        error-prone and those errors compound. BEVFormer's insight: don't predict depth at all. Instead, let a
-        grid of <strong>BEV queries</strong> reach into the images and <em>pull</em> the features they need via
-        attention, learning the geometry implicitly.</p>
-
-      <h2>Three key designs</h2>
-      <div class="grid">
-        <div class="card"><h3>① BEV Queries</h3><p>A learnable grid \(Q \in \mathbb{R}^{H\times W\times C}\)
-          (e.g. 200×200). Each cell owns a patch of the real world around the ego car.</p></div>
-        <div class="card"><h3>② Spatial Cross-Attention</h3><p>Each BEV cell samples features from the camera
-          views it projects into — gathering <em>space</em>.</p></div>
-        <div class="card"><h3>③ Temporal Self-Attention</h3><p>Each BEV cell attends to the
-          <em>previous</em> frame's BEV map — gathering <em>time</em>, RNN-style.</p></div>
-      </div>
       </div>
       <div class="lang-zh">
-      <div class="eyebrow">第 3 章 · 3D 感知</div>
+      <div class="eyebrow">第 7 章 · 3D 感知</div>
       <h1>BEVFormer</h1>
       <p class="lead">
         <em>「Learning Bird's-Eye-View Representation from Multi-Camera Images via Spatiotemporal
@@ -62,13 +45,39 @@
         <span class="pill">時空建模</span>
         <span class="pill">nuScenes 56.9% NDS</span>
       </div>
-
+      </div>
+      <div class="lang-en">
+      <h2>The problem it solves</h2>
+      <p>Autonomous driving needs a top-down map of the world, but cameras give 2D perspective images. The
+        classic fix is to <strong>estimate depth</strong> and lift pixels into 3D (Lift-Splat) — but depth is
+        error-prone and those errors compound. BEVFormer's insight: don't predict depth at all. Instead, let a
+        grid of <strong>BEV queries</strong> reach into the images and <em>pull</em> the features they need via
+        attention, learning the geometry implicitly.</p>
+      </div>
+      <div class="lang-zh">
       <h2>它要解決的問題</h2>
       <p>自駕車需要一張由上往下看的世界地圖，但相機給的是 2D 透視影像。傳統解法是<strong>估計深度</strong>，
         再把像素提升到 3D（Lift-Splat）——但深度容易出錯，而且誤差會不斷累積。BEVFormer 的洞見是：
         乾脆不預測深度。改讓一整個網格的 <strong>BEV queries</strong> 深入影像，透過注意力<em>拉取</em>
         它們需要的特徵，以隱式的方式學習幾何關係。</p>
+      </div>
+      <figure>
+        <div class="panels"><svg viewBox="0 0 340 230" role="img" aria-label="Push from pixels to BEV"><defs><marker id="ahpush5" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9aa7b4"/></marker></defs><text class="dgm-title lang-en" x="170" y="20" text-anchor="middle">Push: pixels → BEV (LSS)</text><text class="dgm-title lang-zh" x="170" y="20" text-anchor="middle">推：像素 → BEV（LSS）</text><rect class="dgm-accent" x="16" y="90" width="80" height="44" rx="7"/><text class="dgm-text lang-en" x="56.0" y="116.0" text-anchor="middle">pixel</text><text class="dgm-text lang-zh" x="56.0" y="116.0" text-anchor="middle">像素</text><circle cx="130" cy="112" r="3" fill="#7ee7c7" opacity="0.4"/><circle cx="160" cy="112" r="5" fill="#7ee7c7" opacity="0.6"/><circle cx="190" cy="112" r="9" fill="#7ee7c7" opacity="1"/><circle cx="220" cy="112" r="5" fill="#7ee7c7" opacity="0.6"/><circle cx="250" cy="112" r="3" fill="#7ee7c7" opacity="0.4"/><path class="dgm-line" d="M96 112 L268 112" marker-end="url(#ahpush5)"/><rect class="dgm-accent3" x="272" y="82" width="58" height="60" rx="7"/><text class="dgm-text" x="301.0" y="116.0" text-anchor="middle">BEV</text><text class="dgm-text-sm lang-en" x="190" y="150" text-anchor="middle">depth must be predicted</text><text class="dgm-text-sm lang-zh" x="190" y="150" text-anchor="middle">必須先預測深度</text><text class="dgm-text-sm lang-en" x="170" y="206" text-anchor="middle">wrong depth → feature in the wrong cell</text><text class="dgm-text-sm lang-zh" x="170" y="206" text-anchor="middle">深度錯誤 → 特徵落入錯誤的單元</text></svg><svg viewBox="0 0 340 230" role="img" aria-label="Pull from BEV into images"><defs><marker id="ahpull6" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9aa7b4"/></marker></defs><text class="dgm-title lang-en" x="170" y="20" text-anchor="middle">Pull: BEV → pixels (BEVFormer)</text><text class="dgm-title lang-zh" x="170" y="20" text-anchor="middle">拉：BEV → 像素（BEVFormer）</text><rect class="dgm-accent" x="16" y="90" width="80" height="44" rx="7"/><text class="dgm-text lang-en" x="56.0" y="116.0" text-anchor="middle">pixel</text><text class="dgm-text lang-zh" x="56.0" y="116.0" text-anchor="middle">像素</text><rect class="dgm-accent3" x="262" y="76" width="68" height="72" rx="7"/><text class="dgm-text lang-en" x="296.0" y="116.0" text-anchor="middle">cell</text><text class="dgm-text lang-zh" x="296.0" y="116.0" text-anchor="middle">單元</text><path class="dgm-line-2" d="M262 92 L98 98" marker-end="url(#ahpull6)"/><path class="dgm-line-2" d="M262 112 L98 112" marker-end="url(#ahpull6)"/><path class="dgm-line-2" d="M262 132 L98 126" marker-end="url(#ahpull6)"/><text class="dgm-text-sm lang-en" x="180" y="166" text-anchor="middle">project known 3D points, then attend</text><text class="dgm-text-sm lang-zh" x="180" y="166" text-anchor="middle">投影已知的 3D 點，再做注意力</text><text class="dgm-text-sm lang-en" x="170" y="206" text-anchor="middle">geometry is given, relevance is learned</text><text class="dgm-text-sm lang-zh" x="170" y="206" text-anchor="middle">幾何是已知的，相關性靠學習</text></svg></div>
+        <figcaption><span class="lang-en">Two directions for the same job. LSS sends pixels out along a predicted depth; BEVFormer lets each cell fetch what it needs.</span><span class="lang-zh">同一件事的兩種方向。LSS 沿著預測的深度把像素送出去；BEVFormer 則讓每個單元自己取回需要的資訊。</span></figcaption>
+      </figure>
 
+      <div class="lang-en">
+      <h2>Three key designs</h2>
+      <div class="grid">
+        <div class="card"><h3>① BEV Queries</h3><p>A learnable grid \(Q \in \mathbb{R}^{H\times W\times C}\)
+          (e.g. 200×200). Each cell owns a patch of the real world around the ego car.</p></div>
+        <div class="card"><h3>② Spatial Cross-Attention</h3><p>Each BEV cell samples features from the camera
+          views it projects into — gathering <em>space</em>.</p></div>
+        <div class="card"><h3>③ Temporal Self-Attention</h3><p>Each BEV cell attends to the
+          <em>previous</em> frame's BEV map — gathering <em>time</em>, RNN-style.</p></div>
+      </div>
+      </div>
+      <div class="lang-zh">
       <h2>三個關鍵設計</h2>
       <div class="grid">
         <div class="card"><h3>① BEV Queries</h3><p>一個可學習的網格 \(Q \in \mathbb{R}^{H\times W\times C}\)
@@ -128,9 +137,9 @@
           <!-- arrows -->
           <path class="dgm-line" d="M140 215 L170 215"/>
           <path class="dgm-line" d="M260 235 L300 240"/>
-          <path class="dgm-line" d="M425 130 L425 110 L585 110 L585 130 L642 130" stroke-dasharray="4 3"/>
+          <path class="dgm-line" d="M425 130 L425 110 L642 110 L642 120" stroke-dasharray="4 3"/>
           <path class="dgm-line" d="M642 170 L642 220"/>
-          <path class="dgm-line" d="M642 170 L642 280"/>
+          <path class="dgm-line" d="M700 145 L712 145 L712 300 L700 300"/>
           <!-- recurrent history -->
           <path class="dgm-line-accent" d="M585 150 L560 150 L560 405 L300 405 L300 345 L320 342" stroke-dasharray="5 3"/>
           <text class="dgm-text-sm" x="430" y="420" text-anchor="middle">recurrent: Bₜ becomes next frame's history Bₜ₋₁</text>
@@ -147,7 +156,15 @@
         cell to <strong>\(N_{ref}\) 3D reference points</strong> at different heights
         \(z\): \((x', y', z'_j)\). These 3D points are projected into each camera with the known
         camera matrices to decide <em>which views see this cell</em> and <em>where</em>.</p>
-
+      </div>
+      <div class="lang-zh">
+      <h2>① BEV queries 與參考點</h2>
+      <p>BEV 平面是一個由可學習向量組成的網格。位於網格單元 \(p=(x,y)\) 的 query \(Q_{p}\)
+        對應到真實世界中的一根柱體。由於單一 2D 單元對應到 3D 中的一整條垂直柱，BEVFormer 會把每個單元
+        提升成位於不同高度 \(z\) 的 <strong>\(N_{ref}\) 個 3D 參考點</strong>：\((x', y', z'_j)\)。
+        這些 3D 點再用已知的相機矩陣投影到各台相機，以決定<em>哪些視角看得到這個單元</em>以及<em>看到的位置</em>。</p>
+      </div>
+      <div class="lang-en">
       <h2>② Spatial cross-attention (across cameras)</h2>
       <p>For efficiency this is <strong>deformable attention</strong> (Chapter 2). Each BEV query only attends
         to the <strong>hit views</strong> \(\mathcal{V}_{hit}\) — the cameras its 3D points project into —
@@ -167,26 +184,8 @@
         Lifting to several heights and projecting is a geometric prior, not a depth prediction. The attention
         weights learn which height/view actually contains the object — sidestepping the depth-error problem.
       </div>
-
-      <h2>③ Temporal self-attention (across time)</h2>
-      <p>To use motion and see through occlusion, each BEV query also attends to the previous BEV map
-        \(B_{t-1}\). First the history is <strong>ego-motion aligned</strong> (warped so the same world point
-        sits at the same grid cell despite the car moving), then deformable attention fuses it:</p>
-      <p>
-        $$ \text{TSA}(Q_p,\,\{Q,\,B'_{t-1}\}) =
-           \sum_{V \in \{Q,\, B'_{t-1}\}} \text{DeformAttn}\big(Q_p,\, p,\, V\big) $$
-      </p>
-      <p>where \(B'_{t-1}\) is the aligned history. Because each frame only looks back <em>one</em> step and the
-        result is fed forward, temporal information propagates recurrently (like an RNN hidden state) at almost
-        no extra cost — far cheaper than stacking many past frames.</p>
       </div>
       <div class="lang-zh">
-      <h2>① BEV queries 與參考點</h2>
-      <p>BEV 平面是一個由可學習向量組成的網格。位於網格單元 \(p=(x,y)\) 的 query \(Q_{p}\)
-        對應到真實世界中的一根柱體。由於單一 2D 單元對應到 3D 中的一整條垂直柱，BEVFormer 會把每個單元
-        提升成位於不同高度 \(z\) 的 <strong>\(N_{ref}\) 個 3D 參考點</strong>：\((x', y', z'_j)\)。
-        這些 3D 點再用已知的相機矩陣投影到各台相機，以決定<em>哪些視角看得到這個單元</em>以及<em>看到的位置</em>。</p>
-
       <h2>② Spatial cross-attention（跨相機）</h2>
       <p>為了效率，這裡使用的是 <strong>deformable attention</strong>（第 2 章）。每個 BEV query 只注意
         <strong>命中的視角</strong> \(\mathcal{V}_{hit}\)——也就是它的 3D 點投影得到的相機——
@@ -206,7 +205,31 @@
         提升到多個高度再投影，是一種幾何先驗，而不是深度預測。注意力權重會學到哪個高度 / 視角真正包含物體——
         從而避開深度誤差的問題。
       </div>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Spatial cross-attention: which cameras see this cell?</span><span class="lang-zh">Spatial cross-attention：哪些相機看得到這個單元？</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <p class="try"><span class="lang-en">Click anywhere on the BEV grid. The four coloured dots are the cell's 3D reference points at heights 0, 1, 2 and 3 m; the white specks are the deformable samples around each one. Purple shapes are cars.</span><span class="lang-zh">點選 BEV 網格的任意位置。四個彩色點是該單元位於 0、1、2、3 公尺高度的 3D 參考點，周圍白點是 deformable 取樣點，紫色是車輛。</span></p>
+        <div class="panels"><canvas id="scaBev" role="img" aria-label="Spatial cross-attention: which cameras see this cell?"></canvas><canvas id="scaCam" role="img" aria-label="Spatial cross-attention: which cameras see this cell?"></canvas></div>
+        <div class="controls">
+          <div class="btn-row" id="scaPre"><button class="btn" data-v="15,0"><span class="lang-en">Car ahead</span><span class="lang-zh">前方車輛</span></button><button class="btn" data-v="18,9.2"><span class="lang-en">Two-camera overlap</span><span class="lang-zh">兩台相機重疊</span></button><button class="btn" data-v="-16,-3"><span class="lang-en">Car behind</span><span class="lang-zh">後方車輛</span></button><button class="btn" data-v="35,-12"><span class="lang-en">Far away</span><span class="lang-zh">遠處</span></button></div>
+        </div>
+        <div class="readout" id="scaOut" aria-live="polite"></div>
+      </div>
 
+      <div class="lang-en">
+      <h2>③ Temporal self-attention (across time)</h2>
+      <p>To use motion and see through occlusion, each BEV query also attends to the previous BEV map
+        \(B_{t-1}\). First the history is <strong>ego-motion aligned</strong> (warped so the same world point
+        sits at the same grid cell despite the car moving), then deformable attention fuses it:</p>
+      <p>
+        $$ \text{TSA}(Q_p,\,\{Q,\,B'_{t-1}\}) =
+           \sum_{V \in \{Q,\, B'_{t-1}\}} \text{DeformAttn}\big(Q_p,\, p,\, V\big) $$
+      </p>
+      <p>where \(B'_{t-1}\) is the aligned history. Because each frame only looks back <em>one</em> step and the
+        result is fed forward, temporal information propagates recurrently (like an RNN hidden state) at almost
+        no extra cost — far cheaper than stacking many past frames.</p>
+      </div>
+      <div class="lang-zh">
       <h2>③ Temporal self-attention（跨時間）</h2>
       <p>為了利用運動資訊並看穿遮擋，每個 BEV query 也會注意前一張 BEV 地圖 \(B_{t-1}\)。
         首先將歷史資訊做<strong>自車運動對齊</strong>（變形處理，讓同一個世界點即使在車子移動後仍落在同一個網格單元），
@@ -242,6 +265,17 @@
         <figcaption><span class="lang-en">The previous BEV is warped by ego motion before fusion, so static world points stay put.</span><span class="lang-zh">前一張 BEV 在融合前會依自車運動做變形，讓靜止的世界點保持在原位。</span></figcaption>
       </figure>
 
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Temporal self-attention: why align first?</span><span class="lang-zh">Temporal self-attention：為什麼要先對齊？</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels"><canvas id="tsaRaw" role="img" aria-label="Temporal self-attention: why align first?"></canvas><canvas id="tsaAl" role="img" aria-label="Temporal self-attention: why align first?"></canvas></div>
+        <div class="controls">
+          <label><span class="lang-en">Ego moved forward</span><span class="lang-zh">自車前進</span> <input type="range" id="tsaF" min="0" max="10" step="0.5" value="5"><output id="tsaFOut" for="tsaF"></output></label>
+          <label><span class="lang-en">Ego turned</span><span class="lang-zh">自車轉向</span> <input type="range" id="tsaY" min="-20" max="20" step="1" value="8"><output id="tsaYOut" for="tsaY"></output></label>
+          <label><span class="lang-en">Other car's speed</span><span class="lang-zh">另一輛車的速度</span> <input type="range" id="tsaV" min="0" max="15" step="1" value="10"><output id="tsaVOut" for="tsaV"></output></label>
+        </div>
+        <div class="readout"><span class="lang-en">Blue = now, orange = history, red = mismatch. Static poles: <b data-out="tsaE"></b> average error after alignment. Moving car: still off by <b data-out="tsaM"></b> after 0.5 s. The learned offsets of deformable attention have to bridge that remaining gap.</span><span class="lang-zh">藍色 = 現在，橘色 = 歷史，紅色 = 不一致。靜止的桿子：對齊後平均誤差 <b data-out="tsaE"></b>。移動的車：0.5 秒後仍偏離 <b data-out="tsaM"></b>。剩下的差距要靠 deformable attention 學到的偏移量來彌補。</span></div>
+      </div>
+
       <div class="lang-en">
       <h2>Detection &amp; segmentation heads</h2>
       <p>The unified BEV \(B_t\) is task-agnostic. BEVFormer attaches:</p>
@@ -250,9 +284,6 @@
           to the BEV and regress 3D boxes + velocity (no NMS).</li>
         <li><strong>Segmentation</strong>: a mask head producing BEV semantic maps (drivable area, lanes).</li>
       </ul>
-
-      <h2>Pseudo-code for one encoder layer</h2>
-      <div class="code-label">PyTorch-style · BEVFormer encoder layer (conceptual)</div>
       </div>
       <div class="lang-zh">
       <h2>偵測與分割頭</h2>
@@ -262,7 +293,12 @@
           回歸 3D 邊界框與速度（不需要 NMS）。</li>
         <li><strong>分割</strong>：產生 BEV 語意地圖（可行駛區域、車道）的遮罩頭。</li>
       </ul>
-
+      </div>
+      <div class="lang-en">
+      <h2>Pseudo-code for one encoder layer</h2>
+      <div class="code-label">PyTorch-style · BEVFormer encoder layer (conceptual)</div>
+      </div>
+      <div class="lang-zh">
       <h2>單一編碼器層的虛擬碼</h2>
       <div class="code-label">PyTorch 風格 · BEVFormer 編碼器層（概念）</div>
       </div>
@@ -305,8 +341,8 @@
       </div>
 
       <div class="page-nav">
-        <a href="attention.html"><span>← Previous</span> 2 · Attention Mechanisms</a>
-        <a class="next" href="streampetr.html"><span>Next →</span> 4 · StreamPETR</a>
+        <a href="detr3d-petr.html"><span>← Previous</span> 6 · DETR3D &amp; PETR</a>
+        <a class="next" href="streampetr.html"><span>Next →</span> 8 · StreamPETR</a>
       </div>
       </div>
       <div class="lang-zh">
@@ -318,8 +354,8 @@
       </div>
 
       <div class="page-nav">
-        <a href="attention.html"><span>← 上一頁</span> 2 · 注意力機制</a>
-        <a class="next" href="streampetr.html"><span>下一頁 →</span> 4 · StreamPETR</a>
+        <a href="detr3d-petr.html"><span>← 上一頁</span> 6 · DETR3D 與 PETR</a>
+        <a class="next" href="streampetr.html"><span>下一頁 →</span> 8 · StreamPETR</a>
       </div>
       </div>
     </article>
@@ -329,5 +365,6 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
   <script src="assets/site.js"></script>
+  <script src="assets/perception.js"></script>
 </body>
 </html>

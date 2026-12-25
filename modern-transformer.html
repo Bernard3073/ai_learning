@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="title-zh" content="3 · 現代 Transformer · 機器學習筆記" />
+  <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
+  <title>3 · Modern Transformers · ML Study Notes</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+</head>
+<body>
+  <button class="menu-toggle" aria-label="Menu">☰</button>
+  <aside id="sidebar"></aside>
+  <main>
+    <article>
+      <div class="lang-en">
+      <div class="eyebrow">Chapter 3 · Foundations</div>
+      <h1>Modern Transformers</h1>
+      </div>
+      <div class="lang-zh">
+      <div class="eyebrow">第 3 章 · 基礎</div>
+      <h1>現代 Transformer</h1>
+      </div>
+      <div class="lang-en">
+<p class="lead">The 2017 design still stands, but almost every part has been swapped for a better one. This chapter covers the upgrades you will meet in any current model: <strong>RoPE, RMSNorm, SwiGLU, the KV cache, grouped-query attention</strong> and <strong>mixture of experts</strong>.</p>
+<h2>What changed since 2017</h2>
+<table><thead><tr><th>Part</th><th>2017</th><th>Common today</th><th>Why</th></tr></thead><tbody><tr><td>Position</td><td>sinusoidal, added to the input</td><td>RoPE, applied inside attention</td><td>relative offsets, extends to longer context</td></tr><tr><td>Norm</td><td>LayerNorm, post-norm</td><td>RMSNorm, pre-norm</td><td>cheaper, stable in deep stacks</td></tr><tr><td>Feed-forward</td><td>ReLU MLP</td><td>SwiGLU</td><td>better quality for the same parameter count</td></tr><tr><td>Attention heads</td><td>one K/V per head (MHA)</td><td>groups of heads share K/V (GQA)</td><td>smaller KV cache</td></tr><tr><td>Width</td><td>one dense FFN</td><td>sometimes a mixture of experts</td><td>more parameters at the same compute</td></tr></tbody></table>
+<h2>RoPE: position as rotation</h2>
+<p>Instead of adding a position vector to the token, <strong>rotary position embedding</strong> rotates each query and key. Split the vector into 2D pairs and turn pair \(i\) by an angle proportional to the position \(m\):</p>
+<p>$$ R(m\theta_i) = \begin{pmatrix}\cos m\theta_i & -\sin m\theta_i\\ \sin m\theta_i & \cos m\theta_i\end{pmatrix}, \qquad \theta_i = 10000^{-2i/d} $$</p>
+<p>Rotating both sides cancels the absolute position. Only the offset is left in the score:</p>
+<p>$$ (R(m\theta)\,q)^\top (R(n\theta)\,k) = q^\top R\big((n-m)\theta\big)\,k $$</p>
+      </div>
+      <div class="lang-zh">
+<p class="lead">2017 年的設計依然成立，但幾乎每個零件都換成了更好的版本。本章介紹在任何現代模型中都會遇到的升級：<strong>RoPE、RMSNorm、SwiGLU、KV cache、grouped-query attention</strong> 與<strong>混合專家（MoE）</strong>。</p>
+<h2>2017 年以來的改變</h2>
+<table><thead><tr><th>部位</th><th>2017</th><th>現在常見的做法</th><th>原因</th></tr></thead><tbody><tr><td>位置</td><td>正弦編碼，加到輸入上</td><td>RoPE，在注意力內部套用</td><td>相對位移，較容易延伸到更長的 context</td></tr><tr><td>Norm</td><td>LayerNorm、post-norm</td><td>RMSNorm、pre-norm</td><td>更便宜，深層堆疊也穩定</td></tr><tr><td>前饋網路</td><td>ReLU MLP</td><td>SwiGLU</td><td>相同參數量下品質更好</td></tr><tr><td>注意力 head</td><td>每個 head 各有 K/V（MHA）</td><td>多個 head 共用 K/V（GQA）</td><td>KV cache 更小</td></tr><tr><td>寬度</td><td>單一密集 FFN</td><td>有時採用混合專家</td><td>相同計算量下有更多參數</td></tr></tbody></table>
+<h2>RoPE：把位置變成旋轉</h2>
+<p><strong>旋轉位置編碼</strong>不把位置向量加到 token 上，而是旋轉每個 query 與 key。把向量拆成多個 2D 小對，第 \(i\) 對旋轉的角度與位置 \(m\) 成正比：</p>
+<p>$$ R(m\theta_i) = \begin{pmatrix}\cos m\theta_i & -\sin m\theta_i\\ \sin m\theta_i & \cos m\theta_i\end{pmatrix}, \qquad \theta_i = 10000^{-2i/d} $$</p>
+<p>兩邊都旋轉後，絕對位置會互相抵消，分數中只剩下位移：</p>
+<p>$$ (R(m\theta)\,q)^\top (R(n\theta)\,k) = q^\top R\big((n-m)\theta\big)\,k $$</p>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">RoPE: move both tokens and nothing changes</span><span class="lang-zh">RoPE：兩個 token 一起移動，分數不變</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels"><canvas id="ropeDial" role="img" aria-label="RoPE: move both tokens and nothing changes"></canvas><canvas id="ropeScore" role="img" aria-label="RoPE: move both tokens and nothing changes"></canvas></div>
+        <div class="controls">
+          <label><span class="lang-en">Position of q</span><span class="lang-zh">q 的位置</span> <input type="range" id="ropeM" min="0" max="40" step="1" value="5"><output id="ropeMOut" for="ropeM"></output></label>
+          <label><span class="lang-en">Offset to k</span><span class="lang-zh">到 k 的位移</span> <input type="range" id="ropeO" min="0" max="20" step="1" value="3"><output id="ropeOOut" for="ropeO"></output></label>
+        </div>
+        <div class="readout"><span class="lang-en">Blue = q, orange = k. Slide the position: both arrows spin, but the yellow angle between them stays fixed, and so does the score. Only the offset slider moves the dot. Here q and k start out identical.</span><span class="lang-zh">藍色 = q，橘色 = k。移動位置時兩個箭頭一起旋轉，但中間的黃色夾角固定不變，分數也不變。只有位移滑桿會移動右圖的點。此處假設 q 與 k 原本相同。</span></div>
+      </div>
+      <div class="lang-en">
+<h2>RMSNorm and SwiGLU</h2>
+<p><strong>RMSNorm</strong> drops LayerNorm's mean subtraction and bias, and only rescales:</p>
+<p>$$ \text{RMSNorm}(x) = \gamma \odot \frac{x}{\sqrt{\tfrac1d\sum_i x_i^2 + \epsilon}} $$</p>
+<p><strong>SwiGLU</strong> adds a gate to the feed-forward network. One branch computes features, the other decides how much of each to let through. The hidden size is usually cut to about \(\tfrac{8}{3}d\) so the parameter count matches a 4× MLP:</p>
+<p>$$ \text{SwiGLU}(x) = \big(\text{SiLU}(xW_1) \odot xW_3\big)\,W_2 $$</p>
+<h2>The KV cache</h2>
+<p>A decoder generates one token at a time. The K and V vectors of earlier tokens never change, because the causal mask stops them from seeing later tokens. So store them. Each step then computes Q, K, V for <strong>only the newest token</strong> and attends to the cache.</p>
+<p>The price is memory, which grows linearly with context length:</p>
+<p>$$ \text{bytes} = 2 \times \text{layers} \times h_{kv} \times d_{head} \times \text{tokens} \times \text{bytes per number} $$</p>
+<p>The factor 2 is for K and V. <strong>Grouped-query attention (GQA)</strong> attacks \(h_{kv}\): several query heads share one K/V head. <strong>Multi-query attention (MQA)</strong> is the extreme case with a single shared K/V head.</p>
+      </div>
+      <div class="lang-zh">
+<h2>RMSNorm 與 SwiGLU</h2>
+<p><strong>RMSNorm</strong> 拿掉了 LayerNorm 的減平均與 bias，只做縮放：</p>
+<p>$$ \text{RMSNorm}(x) = \gamma \odot \frac{x}{\sqrt{\tfrac1d\sum_i x_i^2 + \epsilon}} $$</p>
+<p><strong>SwiGLU</strong> 在前饋網路中加入閘門：一個分支計算特徵，另一個分支決定每個特徵放行多少。隱藏維度通常縮為約 \(\tfrac{8}{3}d\)，讓參數量與 4 倍寬的 MLP 相當：</p>
+<p>$$ \text{SwiGLU}(x) = \big(\text{SiLU}(xW_1) \odot xW_3\big)\,W_2 $$</p>
+<h2>KV cache</h2>
+<p>解碼器一次產生一個 token。先前 token 的 K 與 V 永遠不會改變，因為因果遮罩讓它們看不到之後的 token。所以把它們存起來即可：每一步<strong>只為最新的 token</strong> 計算 Q、K、V，再對快取做注意力。</p>
+<p>代價是記憶體，會隨 context 長度線性成長：</p>
+<p>$$ \text{bytes} = 2 \times \text{layers} \times h_{kv} \times d_{head} \times \text{tokens} \times \text{bytes per number} $$</p>
+<p>係數 2 代表 K 與 V。<strong>Grouped-query attention（GQA）</strong>從 \(h_{kv}\) 下手：多個 query head 共用一個 K/V head。<strong>Multi-query attention（MQA）</strong>則是極端情況，全部共用同一個 K/V head。</p>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">KV cache: less work, more memory</span><span class="lang-zh">KV cache：少做計算，多用記憶體</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels"><canvas id="kvStep" role="img" aria-label="KV cache: less work, more memory"></canvas><canvas id="kvMem" role="img" aria-label="KV cache: less work, more memory"></canvas></div>
+        <div class="controls">
+          <label><span class="lang-en">Tokens generated</span><span class="lang-zh">已生成的 token</span> <input type="range" id="kvT" min="1" max="10" step="1" value="7"><output id="kvTOut" for="kvT"></output></label>
+          <label class="chk"><input type="checkbox" id="kvOn" checked> <span class="lang-en">Use the cache</span><span class="lang-zh">使用快取</span></label>
+          <label><span class="lang-en">Context length</span><span class="lang-zh">Context 長度</span> <input type="range" id="kvC" min="10" max="17" step="1" value="13"><output id="kvCOut" for="kvC"></output></label>
+        </div>
+        <div class="readout"><span class="lang-en">Orange = computed now, green = read from the cache. K/V computations so far: <b data-out="kvWork"></b> (without a cache: <b data-out="kvFull"></b>).</span><span class="lang-zh">橘色 = 當下計算，綠色 = 從快取讀取。目前累計的 K/V 計算次數：<b data-out="kvWork"></b>（沒有快取時：<b data-out="kvFull"></b>）。</span></div>
+      </div>
+      <pre><code class="language-python">import torch, torch.nn.functional as F
+
+def rope(x, pos, base=10000.0):                      # x: (B, heads, T, d), d even
+    d = x.size(-1)
+    theta = base ** (-torch.arange(0, d, 2).float() / d)
+    ang = pos[:, None].float() * theta               # (T, d/2)
+    cos, sin = ang.cos(), ang.sin()
+    x1, x2 = x[..., 0::2], x[..., 1::2]
+    return torch.stack([x1 * cos - x2 * sin, x1 * sin + x2 * cos], -1).flatten(-2)
+
+def step(q, k, v, cache, pos):                       # q: (B, 8, 1, d)   k, v: (B, 2, 1, d)
+    q, k = rope(q, pos), rope(k, pos)
+    if cache is not None:                            # append the newest token
+        k, v = torch.cat([cache[0], k], 2), torch.cat([cache[1], v], 2)
+    rep = q.size(1) // k.size(1)                     # GQA: each K/V head serves `rep` query heads
+    out = F.scaled_dot_product_attention(q, k.repeat_interleave(rep, 1), v.repeat_interleave(rep, 1))
+    return out, (k, v)
+
+cache = None
+for t in range(5):
+    q = torch.randn(1, 8, 1, 16); k, v = torch.randn(2, 1, 2, 1, 16)
+    out, cache = step(q, k, v, cache, torch.tensor([t]))
+print(out.shape, cache[0].shape)   # torch.Size([1, 8, 1, 16]) torch.Size([1, 2, 5, 16])
+</code></pre>
+      <div class="lang-en">
+<h2>Mixture of experts (MoE)</h2>
+<p>Replace one feed-forward network with many (the experts) and a small <strong>router</strong> that sends each token to the best one or two. The model holds many more parameters, but each token pays for only the experts it uses.</p>
+      </div>
+      <div class="lang-zh">
+<h2>混合專家（MoE）</h2>
+<p>把一個前饋網路換成許多個（專家），再加上一個小型<strong>路由器（router）</strong>，把每個 token 送到最合適的一兩個專家。模型可以擁有更多參數，但每個 token 只需負擔實際用到的專家。</p>
+      </div>
+      <figure>
+        <div class="panels"><svg viewBox="0 0 340 230" role="img" aria-label="MoE routing"><defs><marker id="ahmoe9" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9aa7b4"/></marker></defs><text class="dgm-title lang-en" x="170" y="20" text-anchor="middle">Top-2 routing for one token</text><text class="dgm-title lang-zh" x="170" y="20" text-anchor="middle">單一 token 的 top-2 路由</text><rect class="dgm-accent" x="12" y="100" width="60" height="36" rx="7"/><text class="dgm-text" x="42.0" y="122.0" text-anchor="middle">token</text><rect class="dgm-accent3" x="100" y="100" width="64" height="36" rx="7"/><text class="dgm-text lang-en" x="132.0" y="122.0" text-anchor="middle">router</text><text class="dgm-text lang-zh" x="132.0" y="122.0" text-anchor="middle">路由器</text><path class="dgm-line" d="M72 118 L98 118" marker-end="url(#ahmoe9)"/><rect class="dgm-accent2" x="210" y="40" width="90" height="34" rx="7"/><text class="dgm-text lang-en" x="255.0" y="61.0" text-anchor="middle">expert 1</text><text class="dgm-text lang-zh" x="255.0" y="61.0" text-anchor="middle">專家 1</text><rect class="dgm-box" x="210" y="86" width="90" height="34" rx="7"/><text class="dgm-text lang-en" x="255.0" y="107.0" text-anchor="middle">expert 2</text><text class="dgm-text lang-zh" x="255.0" y="107.0" text-anchor="middle">專家 2</text><rect class="dgm-accent2" x="210" y="132" width="90" height="34" rx="7"/><text class="dgm-text lang-en" x="255.0" y="153.0" text-anchor="middle">expert 3</text><text class="dgm-text lang-zh" x="255.0" y="153.0" text-anchor="middle">專家 3</text><rect class="dgm-box" x="210" y="178" width="90" height="34" rx="7"/><text class="dgm-text lang-en" x="255.0" y="199.0" text-anchor="middle">expert 4</text><text class="dgm-text lang-zh" x="255.0" y="199.0" text-anchor="middle">專家 4</text><path class="dgm-line-2" d="M164 110 L206 60" marker-end="url(#ahmoe9)"/><path class="dgm-line-2" d="M164 124 L206 148" marker-end="url(#ahmoe9)"/><path class="dgm-line" d="M164 114 L206 102" marker-end="url(#ahmoe9)" stroke-dasharray="3 3"/><path class="dgm-line" d="M164 130 L206 192" marker-end="url(#ahmoe9)" stroke-dasharray="3 3"/><text class="dgm-text-sm" x="320" y="62" text-anchor="middle">0.7</text><text class="dgm-text-sm" x="320" y="154" text-anchor="middle">0.3</text></svg></div>
+        <figcaption><span class="lang-en">Only the two green experts run. Their outputs are mixed by the router's weights. A balancing loss (or a similar trick) keeps the router from always choosing the same expert.</span><span class="lang-zh">只有兩個綠色專家會執行，輸出依路由器的權重混合。訓練時會加入負載平衡的 loss（或類似技巧），避免路由器總是選同一個專家。</span></figcaption>
+      </figure>
+      <div class="lang-en">
+<h2>Self-check</h2>
+<details class="qa"><summary>Why does RoPE give relative positions if it uses absolute ones?</summary><p>Both q and k are rotated by their own absolute position. The dot product of two rotated vectors depends only on the difference of the angles, which is the offset.</p></details>
+<details class="qa"><summary>Why can K and V be cached but not the output?</summary><p>With a causal mask, an earlier token's K and V do not depend on later tokens, so they stay valid. The next step has a new query, so its attention output has to be computed fresh.</p></details>
+<details class="qa"><summary>What does GQA trade away?</summary><p>A little expressiveness: heads in a group share the same keys and values. In return the cache shrinks by the group size, which allows longer contexts and larger batches.</p></details>
+      </div>
+      <div class="lang-zh">
+<h2>自我檢測</h2>
+<details class="qa"><summary>RoPE 使用絕對位置，為什麼得到的是相對位置？</summary><p>q 與 k 各自依自己的絕對位置旋轉。兩個旋轉後向量的內積只取決於角度差，也就是位移。</p></details>
+<details class="qa"><summary>為什麼可以快取 K 與 V，卻不能快取輸出？</summary><p>在因果遮罩下，先前 token 的 K 與 V 不依賴之後的 token，因此一直有效。下一步的 query 是新的，注意力輸出必須重新計算。</p></details>
+<details class="qa"><summary>GQA 犧牲了什麼？</summary><p>犧牲一點表達能力：同一組的 head 共用相同的 keys 與 values。換來的是快取依組的大小縮小，能支援更長的 context 與更大的 batch。</p></details>
+      </div>
+
+      <div class="lang-en">
+      <div class="page-nav">
+        <a href="attention.html"><span>← Previous</span> 2 · Attention Mechanisms</a>
+        <a class="next" href="vit-detr.html"><span>Next →</span> 4 · Vision Transformers &amp; DETR</a>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <div class="page-nav">
+        <a href="attention.html"><span>← 上一頁</span> 2 · 注意力機制</a>
+        <a class="next" href="vit-detr.html"><span>下一頁 →</span> 4 · Vision Transformer 與 DETR</a>
+      </div>
+      </div>
+    </article>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <script src="assets/site.js"></script>
+  <script src="assets/perception.js"></script>
+</body>
+</html>

@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="title-zh" content="4 · StreamPETR · 機器學習筆記" />
+  <meta name="title-zh" content="8 · StreamPETR · 機器學習筆記" />
   <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
-  <title>4 · StreamPETR · ML Study Notes</title>
+  <title>8 · StreamPETR · ML Study Notes</title>
   <link rel="stylesheet" href="assets/style.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
@@ -16,7 +16,7 @@
   <main>
     <article>
       <div class="lang-en">
-      <div class="eyebrow">Chapter 4 · 3D Perception</div>
+      <div class="eyebrow">Chapter 8 · 3D Perception</div>
       <h1>StreamPETR</h1>
       <p class="lead">
         <em>“Exploring Object-Centric Temporal Modeling for Efficient Multi-View 3D Object Detection”</em>
@@ -30,7 +30,23 @@
         <span class="pill">Online / streaming</span>
         <span class="pill">67.6% NDS · 31.7 FPS</span>
       </div>
-
+      </div>
+      <div class="lang-zh">
+      <div class="eyebrow">第 8 章 · 3D 感知</div>
+      <h1>StreamPETR</h1>
+      <p class="lead">
+        <em>「Exploring Object-Centric Temporal Modeling for Efficient Multi-View 3D Object Detection」</em>
+        （Wang 等人，2023）。StreamPETR 完全捨棄了密集的 BEV 網格。它透過記憶佇列，逐幀傳遞一小組
+        <strong>object queries</strong>——以幾乎為零的成本做長期時序建模，僅靠相機就達到 LiDAR 等級的準確度。
+      </p>
+      <div class="pills">
+        <span class="pill">稀疏 object queries</span>
+        <span class="pill">記憶佇列</span>
+        <span class="pill">線上 / 串流</span>
+        <span class="pill">67.6% NDS · 31.7 FPS</span>
+      </div>
+      </div>
+      <div class="lang-en">
       <h2>Three ways to model time</h2>
       <p>StreamPETR frames the whole field as a choice of <em>what</em> you carry between frames:</p>
       <table>
@@ -47,30 +63,8 @@
         \( \tilde F_{obj}^{t-1} = \mu(F_{obj}^{t-1}, M) \), where \(\mu\) applies motion attributes \(M\)
         (relative time \(\Delta t\), velocity \(v\), ego-pose \(E\)) — so a query can be <em>moved</em> to where
         its object will be.</p>
-
-      <h2>The big idea: object queries as hidden states</h2>
-      <p>In DETR/PETR a fixed set of <strong>object queries</strong> each detect one object by cross-attending to
-        image features. StreamPETR's leap: treat those queries like an RNN's hidden state — the queries that
-        found objects last frame are <strong>kept and propagated</strong> into this frame, carrying identity and
-        motion forward. Only ~256 vectors per frame travel through time, versus a whole 200×200 BEV map.</p>
-
-      <h2>Architecture overview</h2>
       </div>
       <div class="lang-zh">
-      <div class="eyebrow">第 4 章 · 3D 感知</div>
-      <h1>StreamPETR</h1>
-      <p class="lead">
-        <em>「Exploring Object-Centric Temporal Modeling for Efficient Multi-View 3D Object Detection」</em>
-        （Wang 等人，2023）。StreamPETR 完全捨棄了密集的 BEV 網格。它透過記憶佇列，逐幀傳遞一小組
-        <strong>object queries</strong>——以幾乎為零的成本做長期時序建模，僅靠相機就達到 LiDAR 等級的準確度。
-      </p>
-      <div class="pills">
-        <span class="pill">稀疏 object queries</span>
-        <span class="pill">記憶佇列</span>
-        <span class="pill">線上 / 串流</span>
-        <span class="pill">67.6% NDS · 31.7 FPS</span>
-      </div>
-
       <h2>建模時間的三種方式</h2>
       <p>StreamPETR 把整個領域歸結為一個選擇：在幀與幀之間要攜帶<em>什麼</em>：</p>
       <table>
@@ -86,13 +80,34 @@
         StreamPETR 則傳遞物體特徵，
         \( \tilde F_{obj}^{t-1} = \mu(F_{obj}^{t-1}, M) \)，其中 \(\mu\) 套用運動屬性 \(M\)
         （相對時間 \(\Delta t\)、速度 \(v\)、自車位姿 \(E\)）——因此 query 可以被<em>移動</em>到其物體將會出現的位置。</p>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">What travels through time?</span><span class="lang-zh">什麼東西在時間中傳遞？</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div id="carBars"></div>
+        <div class="controls">
+          <label><span class="lang-en">Frames of history</span><span class="lang-zh">歷史幀數</span> <input type="range" id="carN" min="1" max="8" step="1" value="4"><output id="carNOut" for="carN"></output></label>
+        </div>
+        <div class="readout"><span class="lang-en">Vectors stored, and their size at 256 channels in 32-bit. Image features assume 256×704 input at stride 16.</span><span class="lang-zh">儲存的向量數量，以及 256 通道、32-bit 時的大小。影像特徵假設輸入為 256×704、stride 16。</span></div>
+      </div>
 
+      <div class="lang-en">
+      <h2>The big idea: object queries as hidden states</h2>
+      <p>In DETR/PETR a fixed set of <strong>object queries</strong> each detect one object by cross-attending to
+        image features. StreamPETR's leap: treat those queries like an RNN's hidden state — the queries that
+        found objects last frame are <strong>kept and propagated</strong> into this frame, carrying identity and
+        motion forward. Only ~256 vectors per frame travel through time, versus a whole 200×200 BEV map.</p>
+      </div>
+      <div class="lang-zh">
       <h2>核心想法：把 object queries 當作隱藏狀態</h2>
       <p>在 DETR/PETR 中，一組固定的 <strong>object queries</strong> 透過對影像特徵做 cross-attention，各自偵測一個物體。
         StreamPETR 的突破在於：把這些 queries 當成 RNN 的隱藏狀態——上一幀找到物體的 queries 會被
         <strong>保留並傳遞</strong>到這一幀，把身分與運動資訊帶往下一幀。每幀只有約 256 個向量在時間中傳遞，
         而不是整張 200×200 的 BEV 地圖。</p>
-
+      </div>
+      <div class="lang-en">
+      <h2>Architecture overview</h2>
+      </div>
+      <div class="lang-zh">
       <h2>架構總覽</h2>
       </div>
       <figure>
@@ -107,7 +122,7 @@
             <rect class="dgm-accent" x="124" y="55" width="22" height="22" rx="4"/>
             <rect class="dgm-box" x="152" y="55" width="22" height="22" rx="4"/>
           </g>
-          <text class="dgm-text-sm" x="120" y="98" text-anchor="middle">FIFO: stores top-K object queries / frame</text>
+          <text class="dgm-text-sm" x="120" y="98" text-anchor="middle">FIFO: top-K queries per frame</text>
 
           <!-- image encoder -->
           <rect class="dgm-box" x="20" y="160" width="200" height="70" rx="10"/>
@@ -141,7 +156,7 @@
           <path class="dgm-line" d="M480 110 L560 105"/>
           <path class="dgm-line" d="M480 195 L560 195"/>
           <!-- recurrent push -->
-          <path class="dgm-line-accent" d="M630 220 L630 300 L120 300 L120 110" stroke-dasharray="5 3"/>
+          <path class="dgm-line-accent" d="M630 220 L630 300 L10 300 L10 65 L20 65" stroke-dasharray="5 3"/>
           <text class="dgm-text-sm" x="380" y="318" text-anchor="middle">recurrent: top-K foreground queries flow back into the queue (FIFO)</text>
         </svg>
         <figcaption><span class="lang-en">StreamPETR = image encoder + memory queue + propagation transformer. Each frame, queries
@@ -156,7 +171,27 @@
         foreground objects) are stored along with their context embedding \(Q_c\), center \(Q_p\), velocity
         \(v\), relative time \(\Delta t\), and ego-pose \(E\). Oldest frame is discarded. This is what carries
         long-term history — cheaply, because it's only foreground objects, not a dense map.</p>
+      </div>
+      <div class="lang-zh">
+      <h2>① 記憶佇列</h2>
+      <p>一個大小為 \(N \times K\) 的 FIFO 緩衝區——預設 \(N=4\) 幀、每幀 \(K=256\) 個物體。每隔一段可設定的間隔
+        \(\tau\)，<strong>分類分數最高的 top-K 個 queries</strong>（可能的前景物體）會連同其上下文嵌入 \(Q_c\)、
+        中心 \(Q_p\)、速度 \(v\)、相對時間 \(\Delta t\) 與自車位姿 \(E\) 一起被儲存。最舊的一幀會被丟棄。
+        長期歷史就是靠它攜帶的——而且成本很低，因為只存前景物體，而不是密集地圖。</p>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">The memory queue in motion</span><span class="lang-zh">運作中的記憶佇列</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels"><canvas id="queNow" role="img" aria-label="The memory queue in motion"></canvas><canvas id="queMem" role="img" aria-label="The memory queue in motion"></canvas></div>
+        <div class="controls">
+          <button class="btn" id="queNext"><span class="lang-en">Next frame</span><span class="lang-zh">下一幀</span></button>
+          <button class="btn" id="quePlay"><span class="lang-en">Play</span><span class="lang-zh">播放</span></button>
+          <button class="btn" id="queReset"><span class="lang-en">Reset</span><span class="lang-zh">重設</span></button>
+          <label><span class="lang-en">Top-K kept</span><span class="lang-zh">保留前 K 名</span> <input type="range" id="queK" min="2" max="6" step="1" value="5"><output id="queKOut" for="queK"></output></label>
+        </div>
+        <div class="readout"><span class="lang-en">Toy sizes: 12 queries and K ≤ 6. The real model keeps K = 256 per frame for N = 4 frames.</span><span class="lang-zh">玩具尺寸：12 個 query、K ≤ 6。真實模型每幀保留 K = 256，共 N = 4 幀。</span></div>
+      </div>
 
+      <div class="lang-en">
       <h2>② Motion-aware layer normalization (MLN)</h2>
       <p>Stored objects were detected in a <em>past</em> ego frame and may have <em>moved</em>. MLN fixes both:</p>
       <p><strong>(a) Geometric alignment.</strong> The stored 3D centers are transformed into the current ego
@@ -173,43 +208,8 @@
         should reshape each query's features — borrowed from conditional generation (FiLM / AdaLN). It moves a
         query's representation toward where its object now is.
       </div>
-
-      <h2>③ The propagation transformer</h2>
-      <p>Six layers, each with three parts:</p>
-      <ol>
-        <li><strong>MLN</strong> — applied to the memory queries to motion-compensate them (above).</li>
-        <li><strong>Hybrid attention</strong> — replaces vanilla self-attention. Current queries attend to both
-          each other <em>and</em> the propagated memory queries, doing temporal modeling and suppressing
-          duplicate detections in one step.</li>
-        <li><strong>Cross-attention</strong> — current queries read the multi-view image features. PETR's
-          <strong>3D position embedding (3D PE)</strong> is added to image features so 2D pixels carry their 3D
-          ray geometry, letting a query match the right pixels without explicit projection.</li>
-      </ol>
-
-      <h2>Object-centric vs. BEV temporal, side by side</h2>
-      <div class="grid">
-        <div class="card">
-          <h3>BEVFormer (BEV temporal)</h3>
-          <p>Warps a dense BEV map each frame. Rigid warp assumes the world is static → moving objects smear;
-             needs a large receptive field to recover them.</p>
-        </div>
-        <div class="card">
-          <h3>StreamPETR (object-centric)</h3>
-          <p>Moves individual object queries by their own velocity. Motion is first-class, memory is tiny
-             (~KB), and history can stretch over many frames.</p>
-        </div>
-      </div>
-
-      <h2>Pseudo-code for the streaming loop</h2>
-      <div class="code-label">PyTorch-style · StreamPETR per-frame inference (conceptual)</div>
       </div>
       <div class="lang-zh">
-      <h2>① 記憶佇列</h2>
-      <p>一個大小為 \(N \times K\) 的 FIFO 緩衝區——預設 \(N=4\) 幀、每幀 \(K=256\) 個物體。每隔一段可設定的間隔
-        \(\tau\)，<strong>分類分數最高的 top-K 個 queries</strong>（可能的前景物體）會連同其上下文嵌入 \(Q_c\)、
-        中心 \(Q_p\)、速度 \(v\)、相對時間 \(\Delta t\) 與自車位姿 \(E\) 一起被儲存。最舊的一幀會被丟棄。
-        長期歷史就是靠它攜帶的——而且成本很低，因為只存前景物體，而不是密集地圖。</p>
-
       <h2>② 運動感知層正規化（MLN）</h2>
       <p>儲存的物體是在<em>過去</em>的自車座標系中偵測到的，而且可能已經<em>移動</em>。MLN 同時修正這兩點：</p>
       <p><strong>(a) 幾何對齊。</strong>利用自車位姿的變化，把儲存的 3D 中心轉換到目前的自車座標系：</p>
@@ -223,7 +223,32 @@
         MLN 不寫死一個線性運動模型，而是讓網路<em>學習</em>運動屬性該如何重塑每個 query 的特徵——
         這個做法借自條件式生成（FiLM / AdaLN）。它把 query 的表示移向其物體目前所在的位置。
       </div>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Motion-aware LayerNorm</span><span class="lang-zh">運動感知 LayerNorm</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels"><canvas id="mlnIn" role="img" aria-label="Motion-aware LayerNorm"></canvas><canvas id="mlnOut" role="img" aria-label="Motion-aware LayerNorm"></canvas></div>
+        <div class="controls">
+          <label><span class="lang-en">Velocity v</span><span class="lang-zh">速度 v</span> <input type="range" id="mlnV" min="0" max="20" step="1" value="10"><output id="mlnVOut" for="mlnV"></output></label>
+          <label><span class="lang-en">Time gap Δt</span><span class="lang-zh">時間差 Δt</span> <input type="range" id="mlnT" min="0" max="2" step="0.1" value="0.5"><output id="mlnTOut" for="mlnT"></output></label>
+          <label><span class="lang-en">Ego motion</span><span class="lang-zh">自車運動</span> <input type="range" id="mlnE" min="0" max="10" step="1" value="4"><output id="mlnEOut" for="mlnE"></output></label>
+        </div>
+        <div class="readout"><span class="lang-en">Set all three to zero: γ = 1, β = 0, and the query passes through unchanged (dashed outline). Add motion and every channel is rescaled and shifted. Weights here are random, for illustration.</span><span class="lang-zh">把三者都設為零：γ = 1、β = 0，query 原封不動通過（虛線輪廓）。加入運動後，每個通道都會被縮放與平移。此處權重為隨機值，僅供說明。</span></div>
+      </div>
 
+      <div class="lang-en">
+      <h2>③ The propagation transformer</h2>
+      <p>Six layers, each with three parts:</p>
+      <ol>
+        <li><strong>MLN</strong> — applied to the memory queries to motion-compensate them (above).</li>
+        <li><strong>Hybrid attention</strong> — replaces vanilla self-attention. Current queries attend to both
+          each other <em>and</em> the propagated memory queries, doing temporal modeling and suppressing
+          duplicate detections in one step.</li>
+        <li><strong>Cross-attention</strong> — current queries read the multi-view image features. PETR's
+          <strong>3D position embedding (3D PE)</strong> is added to image features so 2D pixels carry their 3D
+          ray geometry, letting a query match the right pixels without explicit projection.</li>
+      </ol>
+      </div>
+      <div class="lang-zh">
       <h2>③ 傳遞 Transformer（propagation transformer）</h2>
       <p>共六層，每層包含三個部分：</p>
       <ol>
@@ -234,7 +259,28 @@
           <strong>3D 位置嵌入（3D PE）</strong>被加到影像特徵上，讓 2D 像素帶有其 3D 射線幾何資訊，
           使 query 不需顯式投影就能匹配到正確的像素。</li>
       </ol>
+      </div>
+      <figure>
+        <div class="panels"><svg viewBox="0 0 340 220" role="img" aria-label="Hybrid attention layout"><defs><marker id="ahhybrid7" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9aa7b4"/></marker></defs><text class="dgm-title lang-en" x="170" y="20" text-anchor="middle">Hybrid attention</text><text class="dgm-title lang-zh" x="170" y="20" text-anchor="middle">混合注意力</text><text class="dgm-text" x="24" y="120" text-anchor="middle">Q</text><rect class="dgm-accent" x="44" y="60" width="140" height="110" rx="7"/><text class="dgm-text lang-en" x="114.0" y="119.0" text-anchor="middle">dedupe</text><text class="dgm-text lang-zh" x="114.0" y="119.0" text-anchor="middle">去除重複</text><rect class="dgm-accent3" x="190" y="60" width="136" height="110" rx="7"/><text class="dgm-text lang-en" x="258.0" y="119.0" text-anchor="middle">read history</text><text class="dgm-text lang-zh" x="258.0" y="119.0" text-anchor="middle">讀取歷史</text><text class="dgm-text-sm lang-en" x="114" y="50" text-anchor="middle">current queries</text><text class="dgm-text-sm lang-zh" x="114" y="50" text-anchor="middle">目前的 queries</text><text class="dgm-text-sm lang-en" x="258" y="50" text-anchor="middle">memory queries</text><text class="dgm-text-sm lang-zh" x="258" y="50" text-anchor="middle">記憶 queries</text><text class="dgm-text-sm lang-en" x="170" y="196" text-anchor="middle">keys and values = both groups, side by side</text><text class="dgm-text-sm lang-zh" x="170" y="196" text-anchor="middle">keys 與 values = 兩組並排</text></svg><svg viewBox="0 0 340 220" role="img" aria-label="3D position embedding ray"><defs><marker id="ah3d8" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9aa7b4"/></marker></defs><text class="dgm-title lang-en" x="170" y="20" text-anchor="middle">3D position embedding</text><text class="dgm-title lang-zh" x="170" y="20" text-anchor="middle">3D 位置嵌入</text><circle cx="34" cy="170" r="7" fill="#6ea8fe"/><text class="dgm-text-sm lang-en" x="34" y="196" text-anchor="middle">camera</text><text class="dgm-text-sm lang-zh" x="34" y="196" text-anchor="middle">相機</text><path class="dgm-line" d="M34 170 L310 60"/><circle cx="84" cy="150" r="5" fill="#7ee7c7"/><circle cx="134" cy="130" r="5" fill="#7ee7c7"/><circle cx="184" cy="110" r="5" fill="#7ee7c7"/><circle cx="234" cy="90" r="5" fill="#7ee7c7"/><circle cx="284" cy="70" r="5" fill="#7ee7c7"/><circle cx="236" cy="78" r="9" fill="none" stroke="#f0a36b" stroke-width="2.5"/><text class="dgm-text-sm lang-en" x="236" y="56" text-anchor="middle">query near the ray</text><text class="dgm-text-sm lang-zh" x="236" y="56" text-anchor="middle">靠近射線的 query</text><text class="dgm-text-sm lang-en" x="214" y="150" text-anchor="middle">each pixel carries its ray's 3D points,</text><text class="dgm-text-sm lang-zh" x="214" y="150" text-anchor="middle">每個像素帶有射線上的 3D 點，</text><text class="dgm-text-sm lang-en" x="214" y="166" text-anchor="middle">so nearby queries match it</text><text class="dgm-text-sm lang-zh" x="214" y="166" text-anchor="middle">因此鄰近的 query 會與它匹配</text></svg></div>
+        <figcaption><span class="lang-en">Left: one attention call does two jobs. Right: how cross-attention finds the right pixels without projecting anything (interactive version in <a href="detr3d-petr.html">Chapter 6</a>).</span><span class="lang-zh">左：一次注意力同時完成兩件事。右：cross-attention 如何不經投影就找到正確的像素（互動版本見<a href="detr3d-petr.html">第 6 章</a>）。</span></figcaption>
+      </figure>
 
+      <div class="lang-en">
+      <h2>Object-centric vs. BEV temporal, side by side</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>BEVFormer (BEV temporal)</h3>
+          <p>Warps a dense BEV map each frame. Rigid warp assumes the world is static → moving objects smear;
+             needs a large receptive field to recover them.</p>
+        </div>
+        <div class="card">
+          <h3>StreamPETR (object-centric)</h3>
+          <p>Moves individual object queries by their own velocity. Motion is first-class, memory is tiny
+             (~KB), and history can stretch over many frames.</p>
+        </div>
+      </div>
+      </div>
+      <div class="lang-zh">
       <h2>以物體為中心 vs. BEV 時序，並列比較</h2>
       <div class="grid">
         <div class="card">
@@ -248,7 +294,24 @@
              （約數 KB），歷史可以延伸到許多幀。</p>
         </div>
       </div>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">A moving car, two ways to remember it</span><span class="lang-zh">一輛移動的車，兩種記憶方式</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels"><canvas id="motBev" role="img" aria-label="A moving car, two ways to remember it"></canvas><canvas id="motObj" role="img" aria-label="A moving car, two ways to remember it"></canvas></div>
+        <div class="controls">
+          <label><span class="lang-en">Car speed</span><span class="lang-zh">車速</span> <input type="range" id="motV" min="0" max="20" step="1" value="12"><output id="motVOut" for="motV"></output></label>
+          <label><span class="lang-en">Ego speed</span><span class="lang-zh">自車速度</span> <input type="range" id="motE" min="0" max="15" step="1" value="8"><output id="motEOut" for="motE"></output></label>
+          <label><span class="lang-en">Time gap Δt</span><span class="lang-zh">時間差 Δt</span> <input type="range" id="motT" min="0.5" max="2" step="0.1" value="1"><output id="motTOut" for="motT"></output></label>
+          <label><span class="lang-en">Velocity error</span><span class="lang-zh">速度估計誤差</span> <input type="range" id="motN" min="0" max="40" step="5" value="10"><output id="motNOut" for="motN"></output></label>
+        </div>
+        <div class="readout"><span class="lang-en">Blue = where the car really is. Rigid warp misses it by <b data-out="motA"></b>; the moved query misses by <b data-out="motB"></b>. Yellow arrow = ego-motion alignment (explicit matrix). Green arrow = the car's own motion, which MLN encodes implicitly in the features rather than as a literal shift.</span><span class="lang-zh">藍色 = 車輛真正的位置。剛性變形偏離 <b data-out="motA"></b>；移動後的 query 偏離 <b data-out="motB"></b>。黃色箭頭 = 自車運動對齊（顯式矩陣）。綠色箭頭 = 車輛自身的運動，MLN 是把它隱式編碼進特徵，而不是真的平移座標。</span></div>
+      </div>
 
+      <div class="lang-en">
+      <h2>Pseudo-code for the streaming loop</h2>
+      <div class="code-label">PyTorch-style · StreamPETR per-frame inference (conceptual)</div>
+      </div>
+      <div class="lang-zh">
       <h2>串流迴圈的虛擬碼</h2>
       <div class="code-label">PyTorch 風格 · StreamPETR 逐幀推論（概念）</div>
       </div>
@@ -288,8 +351,8 @@ def step(images, ego_pose, dt):
       </div>
 
       <div class="page-nav">
-        <a href="bevformer.html"><span>← Previous</span> 3 · BEVFormer</a>
-        <a class="next" href="depth-bev.html"><span>Next →</span> Depth-based BEV: LSS &amp; BEVDepth</a>
+        <a href="bevformer.html"><span>← Previous</span> 7 · BEVFormer</a>
+        <a class="next" href="lidar-fusion-occupancy.html"><span>Next →</span> 9 · LiDAR, Fusion &amp; Occupancy</a>
       </div>
       </div>
       <div class="lang-zh">
@@ -301,8 +364,8 @@ def step(images, ego_pose, dt):
       </div>
 
       <div class="page-nav">
-        <a href="bevformer.html"><span>← 上一頁</span> 3 · BEVFormer</a>
-        <a class="next" href="depth-bev.html"><span>下一頁 →</span> 深度式 BEV：LSS 與 BEVDepth</a>
+        <a href="bevformer.html"><span>← 上一頁</span> 7 · BEVFormer</a>
+        <a class="next" href="lidar-fusion-occupancy.html"><span>下一頁 →</span> 9 · LiDAR、融合與佔據網格</a>
       </div>
       </div>
     </article>
@@ -312,5 +375,6 @@ def step(images, ego_pose, dt):
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
   <script src="assets/site.js"></script>
+  <script src="assets/perception.js"></script>
 </body>
 </html>

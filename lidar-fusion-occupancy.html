@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="title-zh" content="9 · LiDAR、融合與佔據網格 · 機器學習筆記" />
+  <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
+  <title>9 · LiDAR, Fusion &amp; Occupancy · ML Study Notes</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+</head>
+<body>
+  <button class="menu-toggle" aria-label="Menu">☰</button>
+  <aside id="sidebar"></aside>
+  <main>
+    <article>
+      <div class="lang-en">
+      <div class="eyebrow">Chapter 9 · 3D Perception</div>
+      <h1>LiDAR, Fusion &amp; Occupancy</h1>
+      </div>
+      <div class="lang-zh">
+      <div class="eyebrow">第 9 章 · 3D 感知</div>
+      <h1>LiDAR、融合與佔據網格</h1>
+      </div>
+      <div class="lang-en">
+<p class="lead">The previous chapters used cameras only and output boxes. This one fills in the rest of the picture: detecting from <strong>LiDAR points</strong>, <strong>fusing</strong> LiDAR with cameras, and predicting <strong>occupancy</strong> when a box is the wrong shape.</p>
+<table><thead><tr><th>Sensor</th><th>Strong at</th><th>Weak at</th></tr></thead><tbody><tr><td>Camera</td><td>colour, texture, signs, long range detail</td><td>depth, darkness, glare</td></tr><tr><td>LiDAR</td><td>accurate depth, works at night</td><td>sparse far away, no colour, cost, heavy rain or fog</td></tr><tr><td>Radar</td><td>direct velocity, bad weather</td><td>coarse angle, clutter</td></tr></tbody></table>
+<h2>From points to a BEV image</h2>
+<p>A LiDAR sweep is an unordered list of points \((x, y, z, \text{intensity})\), dense nearby and sparse far away. Convolutions need a grid, so most detectors make one:</p>
+<ul><li><strong>VoxelNet / SECOND</strong>: 3D voxels. SECOND uses <strong>sparse</strong> 3D convolutions that skip empty voxels.</li><li><strong>PointPillars</strong>: full-height columns. A small PointNet summarises the points in each pillar, and the result is a 2D <strong>pseudo-image</strong> that a fast 2D CNN can process.</li></ul>
+      </div>
+      <div class="lang-zh">
+<p class="lead">前面的章節只使用相機，輸出則是框。本章補上其餘部分：從 <strong>LiDAR 點雲</strong>做偵測、把 LiDAR 與相機<strong>融合</strong>，以及在框無法描述形狀時預測<strong>佔據網格（occupancy）</strong>。</p>
+<table><thead><tr><th>感測器</th><th>優勢</th><th>弱點</th></tr></thead><tbody><tr><td>相機</td><td>顏色、紋理、標誌、遠處細節</td><td>深度、黑暗、眩光</td></tr><tr><td>LiDAR</td><td>深度精準、夜間可用</td><td>遠處稀疏、沒有顏色、成本、大雨或濃霧</td></tr><tr><td>雷達</td><td>直接量測速度、惡劣天氣</td><td>角度解析度低、雜訊多</td></tr></tbody></table>
+<h2>從點雲到 BEV 影像</h2>
+<p>一次 LiDAR 掃描是一串無序的點 \((x, y, z, \text{intensity})\)，近處密集、遠處稀疏。卷積需要網格，因此多數偵測器會先建立網格：</p>
+<ul><li><strong>VoxelNet / SECOND</strong>：3D 體素。SECOND 使用<strong>稀疏</strong> 3D 卷積，跳過空的體素。</li><li><strong>PointPillars</strong>：整個高度的柱體。用小型 PointNet 摘要每根柱體內的點，得到 2D 的<strong>偽影像（pseudo-image）</strong>，再交給快速的 2D CNN 處理。</li></ul>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">PointPillars: from points to a pseudo-image</span><span class="lang-zh">PointPillars：從點雲到偽影像</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels"><canvas id="pilPts" role="img" aria-label="PointPillars: from points to a pseudo-image"></canvas><canvas id="pilGrid" role="img" aria-label="PointPillars: from points to a pseudo-image"></canvas></div>
+        <div class="controls">
+          <label><span class="lang-en">Pillar size</span><span class="lang-zh">柱體大小</span> <input type="range" id="pilS" min="0.2" max="4" step="0.2" value="0.8"><output id="pilSOut" for="pilS"></output></label>
+        </div>
+        <div class="readout"><span class="lang-en"><b data-out="pilP"></b> points in a 50 × 50 m area → <b data-out="pilG"></b> grid, <b data-out="pilE"></b> of the pillars are empty. Small pillars keep shape but leave a mostly empty grid; large pillars merge objects with the ground. Notice the shadows behind the cars. The scan is a simple 32-beam simulation.</span><span class="lang-zh">50 × 50 公尺範圍內有 <b data-out="pilP"></b> 個點 → <b data-out="pilG"></b> 網格，其中 <b data-out="pilE"></b> 的柱體是空的。柱體小能保留形狀，但網格大多是空的；柱體大則會把物體與地面混在一起。注意車輛後方的陰影。此掃描是簡化的 32 線模擬。</span></div>
+      </div>
+      <div class="lang-en">
+<h3>CenterPoint: objects as points</h3>
+<p>Once features are on a BEV grid, <strong>CenterPoint</strong> predicts a heatmap whose peaks are object centres, then regresses size, height, yaw and velocity at each peak. There are no rotated anchors to tune. Tracking comes almost for free: shift each centre back by its predicted velocity and match it to the closest object in the previous frame.</p>
+<h2>Fusing cameras and LiDAR</h2>
+<table><thead><tr><th>Style</th><th>How</th><th>Trade-off</th></tr></thead><tbody><tr><td>Point painting</td><td>attach image semantics to each LiDAR point</td><td>simple, but discards most pixels because points are sparse</td></tr><tr><td>BEV fusion (BEVFusion)</td><td>build a BEV map per sensor, concatenate, convolve</td><td>keeps dense image semantics; needs a good camera-to-BEV step</td></tr><tr><td>Query fusion (TransFusion)</td><td>object queries attend to LiDAR, then to images</td><td>soft association tolerates calibration error</td></tr></tbody></table>
+      </div>
+      <div class="lang-zh">
+<h3>CenterPoint：把物體當成點</h3>
+<p>特徵放到 BEV 網格之後，<strong>CenterPoint</strong> 會預測一張熱圖，峰值就是物體中心，再於每個峰值回歸尺寸、高度、偏航角與速度，不需要調整旋轉的 anchor。追蹤也幾乎不增加成本：依預測速度把每個中心往回移，再與前一幀最近的物體配對。</p>
+<h2>融合相機與 LiDAR</h2>
+<table><thead><tr><th>類型</th><th>做法</th><th>取捨</th></tr></thead><tbody><tr><td>Point painting</td><td>把影像語意附加到每個 LiDAR 點</td><td>簡單，但因為點很稀疏，大部分像素會被丟棄</td></tr><tr><td>BEV 融合（BEVFusion）</td><td>為每種感測器建立 BEV 地圖，串接後做卷積</td><td>保留密集的影像語意；需要良好的相機到 BEV 轉換</td></tr><tr><td>Query 融合（TransFusion）</td><td>object queries 先注意 LiDAR，再注意影像</td><td>軟性關聯能容忍校正誤差</td></tr></tbody></table>
+      </div>
+      <figure>
+        <div class="panels"><svg viewBox="0 0 340 250" role="img" aria-label="BEV fusion pipeline"><defs><marker id="ahbev13" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9aa7b4"/></marker></defs><text class="dgm-title lang-en" x="170" y="20" text-anchor="middle">Fusion in a shared BEV space</text><text class="dgm-title lang-zh" x="170" y="20" text-anchor="middle">在共用的 BEV 空間融合</text><rect class="dgm-accent" x="10" y="44" width="86" height="40" rx="7"/><text class="dgm-text lang-en" x="53.0" y="68.0" text-anchor="middle">cameras</text><text class="dgm-text lang-zh" x="53.0" y="68.0" text-anchor="middle">相機</text><rect class="dgm-accent" x="120" y="44" width="100" height="40" rx="7"/><text class="dgm-text lang-en" x="170.0" y="68.0" text-anchor="middle">lift to BEV</text><text class="dgm-text lang-zh" x="170.0" y="68.0" text-anchor="middle">提升到 BEV</text><rect class="dgm-accent2" x="10" y="150" width="86" height="40" rx="7"/><text class="dgm-text" x="53.0" y="174.0" text-anchor="middle">LiDAR</text><rect class="dgm-accent2" x="120" y="150" width="100" height="40" rx="7"/><text class="dgm-text lang-en" x="170.0" y="174.0" text-anchor="middle">voxelize</text><text class="dgm-text lang-zh" x="170.0" y="174.0" text-anchor="middle">體素化</text><rect class="dgm-accent3" x="236" y="94" width="100" height="46" rx="7"/><text class="dgm-text lang-en" x="286.0" y="121.0" text-anchor="middle">concat, conv</text><text class="dgm-text lang-zh" x="286.0" y="121.0" text-anchor="middle">串接 + 卷積</text><path class="dgm-line" d="M96 64 L118 64" marker-end="url(#ahbev13)"/><path class="dgm-line" d="M96 170 L118 170" marker-end="url(#ahbev13)"/><path class="dgm-line" d="M220 66 L262 90" marker-end="url(#ahbev13)"/><path class="dgm-line" d="M220 168 L262 144" marker-end="url(#ahbev13)"/><path class="dgm-line" d="M290 142 L290 200" marker-end="url(#ahbev13)"/><text class="dgm-text-sm lang-en" x="290" y="218" text-anchor="middle">boxes, map</text><text class="dgm-text-sm lang-zh" x="290" y="218" text-anchor="middle">框、地圖</text><text class="dgm-text-sm lang-en" x="170" y="112" text-anchor="middle">semantics</text><text class="dgm-text-sm lang-zh" x="170" y="112" text-anchor="middle">語意</text><text class="dgm-text-sm lang-en" x="170" y="136" text-anchor="middle">geometry</text><text class="dgm-text-sm lang-zh" x="170" y="136" text-anchor="middle">幾何</text></svg><svg viewBox="0 0 340 250" role="img" aria-label="Points versus pixels"><defs><marker id="ahpoints14" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9aa7b4"/></marker></defs><text class="dgm-title lang-en" x="170" y="20" text-anchor="middle">Why not just paint the points?</text><text class="dgm-title lang-zh" x="170" y="20" text-anchor="middle">為什麼不直接替點上色？</text><rect x="40" y="44" width="20" height="20" rx="2" fill="#7ee7c7"/><rect x="62" y="44" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="84" y="44" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="106" y="44" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="128" y="44" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="150" y="44" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="172" y="44" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="194" y="44" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="216" y="44" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="238" y="44" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="260" y="44" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="282" y="44" width="20" height="20" rx="2" fill="#7ee7c7"/><rect x="40" y="66" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="62" y="66" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="84" y="66" width="20" height="20" rx="2" fill="#7ee7c7"/><rect x="106" y="66" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="128" y="66" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="150" y="66" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="172" y="66" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="194" y="66" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="216" y="66" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="238" y="66" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="260" y="66" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="282" y="66" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="40" y="88" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="62" y="88" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="84" y="88" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="106" y="88" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="128" y="88" width="20" height="20" rx="2" fill="#7ee7c7"/><rect x="150" y="88" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="172" y="88" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="194" y="88" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="216" y="88" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="238" y="88" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="260" y="88" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="282" y="88" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="40" y="110" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="62" y="110" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="84" y="110" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="106" y="110" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="128" y="110" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="150" y="110" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="172" y="110" width="20" height="20" rx="2" fill="#7ee7c7"/><rect x="194" y="110" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="216" y="110" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="238" y="110" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="260" y="110" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="282" y="110" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="40" y="132" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="62" y="132" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="84" y="132" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="106" y="132" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="128" y="132" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="150" y="132" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="172" y="132" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="194" y="132" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="216" y="132" width="20" height="20" rx="2" fill="#7ee7c7"/><rect x="238" y="132" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="260" y="132" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="282" y="132" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="40" y="154" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="62" y="154" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="84" y="154" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="106" y="154" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="128" y="154" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="150" y="154" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="172" y="154" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="194" y="154" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="216" y="154" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="238" y="154" width="20" height="20" rx="2" fill="#2b3a4e"/><rect x="260" y="154" width="20" height="20" rx="2" fill="#7ee7c7"/><rect x="282" y="154" width="20" height="20" rx="2" fill="#2b3a4e"/><text class="dgm-text-sm lang-en" x="170" y="200" text-anchor="middle">green = pixels hit by a LiDAR point</text><text class="dgm-text-sm lang-zh" x="170" y="200" text-anchor="middle">綠色 = 被 LiDAR 點命中的像素</text><text class="dgm-text-sm lang-en" x="170" y="218" text-anchor="middle">every other pixel's feature is thrown away</text><text class="dgm-text-sm lang-zh" x="170" y="218" text-anchor="middle">其餘像素的特徵都被丟棄</text></svg></div>
+        <figcaption><span class="lang-en">BEV fusion keeps both dense image features and accurate LiDAR geometry. The right panel is schematic, not measured data.</span><span class="lang-zh">BEV 融合同時保留密集的影像特徵與精準的 LiDAR 幾何。右圖為示意，並非實測資料。</span></figcaption>
+      </figure>
+      <div class="lang-en">
+<p>The camera branch of BEVFusion uses the Lift-Splat view transform from <a href="lss.html">Chapter 10</a>. A practical point: if training always provides both sensors, the model can fail badly when one drops out. Randomly dropping a sensor during training helps.</p>
+<h2>Occupancy: when a box is the wrong shape</h2>
+<p>Boxes assume a known class and a simple shape. Excavators, fallen trees and overhanging loads break both assumptions. <strong>Occupancy prediction</strong> divides space into voxels and predicts for each one: free, or occupied by which class. “Occupied but unknown” is a valid and useful answer.</p>
+      </div>
+      <div class="lang-zh">
+<p>BEVFusion 的相機分支使用<a href="lss.html">第 10 章</a>的 Lift-Splat 視角轉換。實務提醒：如果訓練時兩種感測器永遠同時存在，其中一種失效時模型可能會嚴重失準。訓練時隨機丟棄一種感測器會有幫助。</p>
+<h2>佔據網格：當框不是合適的形狀</h2>
+<p>框假設類別已知、形狀簡單。挖土機、倒下的樹與突出的貨物會打破這兩個假設。<strong>佔據預測（occupancy prediction）</strong>把空間切成體素，逐一預測：是空的，還是被哪個類別佔據。「被佔據但類別未知」也是有效且有用的答案。</p>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Box vs. occupancy</span><span class="lang-zh">框 vs. 佔據網格</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels"><canvas id="occBox" role="img" aria-label="Box vs. occupancy"></canvas><canvas id="occVox" role="img" aria-label="Box vs. occupancy"></canvas></div>
+        <div class="controls">
+          <label><span class="lang-en">Voxel size</span><span class="lang-zh">體素大小</span> <input type="range" id="occS" min="0.2" max="1" step="0.1" value="0.4"><output id="occSOut" for="occS"></output></label>
+        </div>
+        <div class="readout"><span class="lang-en">Empty space wrongly marked as solid: box <b data-out="occA"></b>, voxels <b data-out="occB"></b>. A full 80 × 80 × 6.4 m scene at this size needs <b data-out="occN"></b> voxels. Halving the voxel size multiplies that by 8.</span><span class="lang-zh">被誤標為實心的空間：框 <b data-out="occA"></b>，體素 <b data-out="occB"></b>。以此大小表示完整的 80 × 80 × 6.4 公尺場景需要 <b data-out="occN"></b> 個體素。體素邊長減半，數量變 8 倍。</span></div>
+      </div>
+      <div class="lang-en">
+<ul><li><strong>Labels</strong> are usually built by stacking many LiDAR sweeps, moving points on dynamic objects along with their boxes, and marking voxels no sensor could see so they are not scored.</li><li><strong>Metric</strong>: mean IoU over classes. Free space dominates, so class-balanced losses are common.</li><li><strong>Models</strong> often reuse a BEV or voxel encoder such as BEVFormer or LSS and replace the detection head with a per-voxel classifier.</li></ul>
+<h2>Self-check</h2>
+<details class="qa"><summary>Why do pillars run faster than voxels?</summary><p>Pillars remove the height dimension, so the backbone uses only 2D convolutions. The cost is less vertical detail.</p></details>
+<details class="qa"><summary>Why fuse in BEV rather than in the image?</summary><p>BEV preserves metric distances and object sizes, and both sensors can be expressed there. Projecting LiDAR into the image distorts geometry: neighbouring pixels can be far apart in 3D.</p></details>
+<details class="qa"><summary>When would you still prefer boxes to occupancy?</summary><p>When you need object identity, velocity and tracking for planning around known road users. Many systems predict both.</p></details>
+      </div>
+      <div class="lang-zh">
+<ul><li><strong>標籤</strong>通常由多次 LiDAR 掃描堆疊而成，動態物體上的點會跟著各自的框移動；任何感測器都看不到的體素會另外標記，不列入評分。</li><li><strong>指標</strong>：各類別的平均 IoU。空的空間佔絕大多數，因此常使用類別平衡的 loss。</li><li><strong>模型</strong>常沿用 BEVFormer 或 LSS 這類 BEV / 體素編碼器，再把偵測頭換成逐體素的分類器。</li></ul>
+<h2>自我檢測</h2>
+<details class="qa"><summary>為什麼柱體比體素快？</summary><p>柱體移除了高度維度，骨幹網路只需使用 2D 卷積，代價是垂直細節變少。</p></details>
+<details class="qa"><summary>為什麼在 BEV 而不是在影像中融合？</summary><p>BEV 保留真實的距離與物體大小，兩種感測器都能在其中表示。把 LiDAR 投影到影像會扭曲幾何：相鄰像素在 3D 中可能相距很遠。</p></details>
+<details class="qa"><summary>什麼情況下仍會選擇框而不是佔據網格？</summary><p>需要物體身分、速度與追蹤，以便針對已知的道路使用者做規劃時。許多系統會同時預測兩者。</p></details>
+      </div>
+
+      <div class="lang-en">
+      <div class="page-nav">
+        <a href="streampetr.html"><span>← Previous</span> 8 · StreamPETR</a>
+        <a class="next" href="depth-bev.html"><span>Next →</span> Depth-based BEV: LSS &amp; BEVDepth</a>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <div class="page-nav">
+        <a href="streampetr.html"><span>← 上一頁</span> 8 · StreamPETR</a>
+        <a class="next" href="depth-bev.html"><span>下一頁 →</span> 深度式 BEV：LSS 與 BEVDepth</a>
+      </div>
+      </div>
+    </article>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <script src="assets/site.js"></script>
+  <script src="assets/perception.js"></script>
+</body>
+</html>

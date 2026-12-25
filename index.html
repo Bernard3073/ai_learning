@@ -72,8 +72,36 @@
              variants (deformable, windowed, linear, flash) that make vision &amp; 3D feasible.</p>
         </div>
       </a>
-      <a class="path-card" href="bevformer.html">
+      <a class="path-card" href="modern-transformer.html">
         <span class="num">3</span>
+        <div>
+          <h3>Modern Transformers</h3>
+          <p>What changed since 2017: rotary positions, RMSNorm, SwiGLU, the KV cache, grouped-query attention and mixture of experts.</p>
+        </div>
+      </a>
+      <a class="path-card" href="vit-detr.html">
+        <span class="num">4</span>
+        <div>
+          <h3>Vision Transformers &amp; DETR</h3>
+          <p>Images as patch tokens, detection as set prediction, Hungarian matching, and Deformable DETR.</p>
+        </div>
+      </a>
+      <a class="path-card" href="camera-geometry.html">
+        <span class="num">5</span>
+        <div>
+          <h3>Camera Geometry &amp; 3D Metrics</h3>
+          <p>Coordinate frames, pinhole projection, why depth is lost, and how nuScenes mAP and NDS are computed.</p>
+        </div>
+      </a>
+      <a class="path-card" href="detr3d-petr.html">
+        <span class="num">6</span>
+        <div>
+          <h3>DETR3D &amp; PETR</h3>
+          <p>Sparse 3D object queries, two ways: project a point into the images, or embed 3D rays in the pixels.</p>
+        </div>
+      </a>
+      <a class="path-card" href="bevformer.html">
+        <span class="num">7</span>
         <div>
           <h3>BEVFormer</h3>
           <p>Grid-shaped BEV queries, spatial cross-attention across cameras, and temporal
@@ -81,15 +109,22 @@
         </div>
       </a>
       <a class="path-card" href="streampetr.html">
-        <span class="num">4</span>
+        <span class="num">8</span>
         <div>
           <h3>StreamPETR</h3>
           <p>Object-centric temporal modeling: a memory queue of object queries, a propagation
              transformer, and motion-aware layer normalization for efficient streaming detection.</p>
         </div>
       </a>
+      <a class="path-card" href="lidar-fusion-occupancy.html">
+        <span class="num">9</span>
+        <div>
+          <h3>LiDAR, Fusion &amp; Occupancy</h3>
+          <p>PointPillars and CenterPoint, camera–LiDAR fusion in BEV, and occupancy grids for shapes that boxes miss.</p>
+        </div>
+      </a>
       <a class="path-card" href="lss.html">
-        <span class="num">5</span>
+        <span class="num">10</span>
         <div>
           <h3>Lift-Splat-Shoot (LSS)</h3>
           <p>The depth-based alternative to BEVFormer: predict a depth distribution per pixel, lift features
@@ -98,7 +133,7 @@
         </div>
       </a>
       <a class="path-card" href="bevdepth.html">
-        <span class="num">6</span>
+        <span class="num">11</span>
         <div>
           <h3>BEVDepth</h3>
           <p>Why LSS's depth was mostly wrong, and the fix: LiDAR depth supervision, a camera-aware DepthNet,
@@ -165,8 +200,36 @@
              高效變體（deformable、windowed、linear、flash）。</p>
         </div>
       </a>
-      <a class="path-card" href="bevformer.html">
+      <a class="path-card" href="modern-transformer.html">
         <span class="num">3</span>
+        <div>
+          <h3>現代 Transformer</h3>
+          <p>2017 年以來的改變：旋轉位置編碼、RMSNorm、SwiGLU、KV cache、grouped-query attention 與混合專家。</p>
+        </div>
+      </a>
+      <a class="path-card" href="vit-detr.html">
+        <span class="num">4</span>
+        <div>
+          <h3>Vision Transformer 與 DETR</h3>
+          <p>把影像變成 patch token、把偵測當成集合預測、匈牙利匹配，以及 Deformable DETR。</p>
+        </div>
+      </a>
+      <a class="path-card" href="camera-geometry.html">
+        <span class="num">5</span>
+        <div>
+          <h3>相機幾何與 3D 評估指標</h3>
+          <p>座標系、針孔投影、深度為何遺失，以及 nuScenes mAP 與 NDS 的計算方式。</p>
+        </div>
+      </a>
+      <a class="path-card" href="detr3d-petr.html">
+        <span class="num">6</span>
+        <div>
+          <h3>DETR3D 與 PETR</h3>
+          <p>稀疏 3D object queries 的兩種做法：把點投影到影像，或把 3D 射線嵌入像素。</p>
+        </div>
+      </a>
+      <a class="path-card" href="bevformer.html">
+        <span class="num">7</span>
         <div>
           <h3>BEVFormer</h3>
           <p>網格狀的 BEV queries、跨相機的 spatial cross-attention，以及融合歷史資訊的
@@ -174,15 +237,22 @@
         </div>
       </a>
       <a class="path-card" href="streampetr.html">
-        <span class="num">4</span>
+        <span class="num">8</span>
         <div>
           <h3>StreamPETR</h3>
           <p>以物體為中心的時序建模：由 object queries 組成的記憶佇列、傳遞 Transformer，
              以及運動感知層正規化，實現高效的串流偵測。</p>
         </div>
       </a>
+      <a class="path-card" href="lidar-fusion-occupancy.html">
+        <span class="num">9</span>
+        <div>
+          <h3>LiDAR、融合與佔據網格</h3>
+          <p>PointPillars 與 CenterPoint、在 BEV 中融合相機與 LiDAR，以及描述框無法表示之形狀的佔據網格。</p>
+        </div>
+      </a>
       <a class="path-card" href="lss.html">
-        <span class="num">5</span>
+        <span class="num">10</span>
         <div>
           <h3>Lift-Splat-Shoot (LSS)</h3>
           <p>BEVFormer 之外的深度式路線：為每個像素預測深度分佈，把特徵提升到 3D 視錐，
@@ -190,7 +260,7 @@
         </div>
       </a>
       <a class="path-card" href="bevdepth.html">
-        <span class="num">6</span>
+        <span class="num">11</span>
         <div>
           <h3>BEVDepth</h3>
           <p>為什麼 LSS 的深度大多是錯的，以及解法：LiDAR 深度監督、相機感知 DepthNet

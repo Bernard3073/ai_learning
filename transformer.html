@@ -55,6 +55,15 @@
       </div>
       </div>
 
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Path length: how far does information travel?</span><span class="lang-zh">路徑長度：資訊要走多遠？</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels"><canvas id="pathRnn" role="img" aria-label="Path length: how far does information travel?"></canvas><canvas id="pathAttn" role="img" aria-label="Path length: how far does information travel?"></canvas></div>
+        <div class="controls">
+          <label><span class="lang-en">Distance between the two tokens</span><span class="lang-zh">兩個 token 的距離</span> <input type="range" id="pathD" min="1" max="9" step="1" value="7"><output id="pathDOut" for="pathD"></output></label>
+        </div>
+        <div class="readout"><span class="lang-en">The RNN needs <b data-out="pathHops"></b> sequential steps. If each step kept 80% of the signal, <b data-out="pathKeep"></b> would survive the trip. Attention connects the pair directly at any distance.</span><span class="lang-zh">RNN 需要依序經過 <b data-out="pathHops"></b> 個步驟。若每一步保留 80% 的訊號，最後只剩 <b data-out="pathKeep"></b>。注意力在任何距離都能直接連接兩者。</span></div>
+      </div>
+
       <div class="lang-en">
       <h2>The big picture</h2>
       <p>The original model is an <strong>encoder–decoder</strong>. The encoder turns an input sequence into
@@ -136,7 +145,14 @@
       <p>Raw input (words, image patches, BEV grid cells) is mapped to integer tokens, then each token id
         indexes a learned <strong>embedding</strong> vector of dimension <code>d_model</code>. The whole
         sequence becomes a matrix \(X \in \mathbb{R}^{n \times d_{model}}\).</p>
-
+      </div>
+      <div class="lang-zh">
+      <h2>步驟 1 — Token 與嵌入（embedding）</h2>
+      <p>原始輸入（文字、影像 patch、BEV 網格單元）先被對應成整數 token，接著每個 token id
+        會索引一個學習而來、維度為 <code>d_model</code> 的<strong>嵌入</strong>向量。整個序列就成為一個矩陣
+        \(X \in \mathbb{R}^{n \times d_{model}}\)。</p>
+      </div>
+      <div class="lang-en">
       <h2>Step 2 — Positional encoding</h2>
       <p>Attention is <strong>permutation-invariant</strong> — it has no built-in notion of order. We inject
         position with a sinusoidal encoding added to the embeddings:</p>
@@ -148,11 +164,6 @@
         Modern models often use <em>learned</em> positional embeddings or rotary encodings (RoPE) instead.</p>
       </div>
       <div class="lang-zh">
-      <h2>步驟 1 — Token 與嵌入（embedding）</h2>
-      <p>原始輸入（文字、影像 patch、BEV 網格單元）先被對應成整數 token，接著每個 token id
-        會索引一個學習而來、維度為 <code>d_model</code> 的<strong>嵌入</strong>向量。整個序列就成為一個矩陣
-        \(X \in \mathbb{R}^{n \times d_{model}}\)。</p>
-
       <h2>步驟 2 — 位置編碼</h2>
       <p>注意力是<strong>排列不變（permutation-invariant）</strong>的——它本身沒有順序的概念。
         我們把正弦位置編碼加到嵌入上，藉此注入位置資訊：</p>
@@ -182,6 +193,16 @@ def positional_encoding(seq_len, d_model):
     return pe                                           # (seq_len, d_model)
 </code></pre>
 
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Positional encoding: a barcode for every position</span><span class="lang-zh">位置編碼：每個位置都有自己的條碼</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels"><canvas id="peMap" role="img" aria-label="Positional encoding: a barcode for every position"></canvas><canvas id="peSim" role="img" aria-label="Positional encoding: a barcode for every position"></canvas></div>
+        <div class="controls">
+          <label><span class="lang-en">Position</span><span class="lang-zh">位置</span> <input type="range" id="pePos" min="0" max="63" step="1" value="20"><output id="pePosOut" for="pePos"></output></label>
+          <label><span class="lang-en">d_model</span><span class="lang-zh">d_model</span> <input type="range" id="peDim" min="16" max="128" step="16" value="64"><output id="peDimOut" for="peDim"></output></label>
+        </div>
+        <div class="readout"><span class="lang-en">Left: orange is +1, blue is −1. Right: similarity peaks at the position itself and falls off nearby. Move the slider and the curve only shifts sideways, because sinusoidal codes compare by <strong>offset</strong>.</span><span class="lang-zh">左圖：橘色為 +1，藍色為 −1。右圖：相似度在自己的位置最高，往兩側下降。移動滑桿時，曲線只會左右平移，因為正弦編碼比較的是<strong>位移</strong>。</span></div>
+      </div>
+
       <div class="lang-en">
       <h2>Step 3 — The attention block</h2>
       <p>This is the heart of the model; Chapter 2 dissects it fully. The one-line summary is
@@ -190,16 +211,6 @@ def positional_encoding(seq_len, d_model):
       <p>Each token forms a <strong>query</strong>, compares it against every <strong>key</strong> to get
         weights, and takes a weighted sum of the <strong>values</strong>. Multi-head attention does this in
         several subspaces in parallel and concatenates the results.</p>
-
-      <h2>Step 4 — Residuals &amp; LayerNorm</h2>
-      <p>Every sub-layer is wrapped as <code>x + Sublayer(Norm(x))</code> (pre-norm) or
-        <code>Norm(x + Sublayer(x))</code> (post-norm, the original). Residual connections keep gradients
-        flowing through deep stacks; LayerNorm stabilises the scale of activations per token.</p>
-
-      <h2>Step 5 — Position-wise feed-forward network</h2>
-      <p>After attention mixes information <em>across</em> tokens, an MLP transforms each token
-        <em>independently</em>. It expands to a wider hidden size (usually <code>4 × d_model</code>) and back:</p>
-      <p>$$ \text{FFN}(x) = \max(0,\, xW_1 + b_1)\,W_2 + b_2 $$</p>
       </div>
       <div class="lang-zh">
       <h2>步驟 3 — 注意力區塊</h2>
@@ -207,16 +218,47 @@ def positional_encoding(seq_len, d_model):
       <p>$$ \text{Attention}(Q,K,V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right) V $$</p>
       <p>每個 token 形成一個 <strong>query</strong>，與每一個 <strong>key</strong> 比較得到權重，
         再對 <strong>values</strong> 做加權總和。Multi-head attention 在多個子空間中平行地做這件事，最後把結果串接起來。</p>
-
+      </div>
+      <div class="lang-en">
+      <h2>Step 4 — Residuals &amp; LayerNorm</h2>
+      <p>Every sub-layer is wrapped as <code>x + Sublayer(Norm(x))</code> (pre-norm) or
+        <code>Norm(x + Sublayer(x))</code> (post-norm, the original). Residual connections keep gradients
+        flowing through deep stacks; LayerNorm stabilises the scale of activations per token.</p>
+      </div>
+      <div class="lang-zh">
       <h2>步驟 4 — 殘差與 LayerNorm</h2>
       <p>每個子層都包成 <code>x + Sublayer(Norm(x))</code>（pre-norm），或
         <code>Norm(x + Sublayer(x))</code>（post-norm，原始做法）。殘差連接讓梯度能流過很深的堆疊；
         LayerNorm 則穩定每個 token 的激活值尺度。</p>
+      </div>
+      <figure>
+        <div class="panels"><svg viewBox="0 0 340 270" role="img" aria-label="Post-norm residual block"><defs><marker id="ahpost-norm1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9aa7b4"/></marker></defs><text class="dgm-title lang-en" x="170" y="20" text-anchor="middle">Post-norm (original)</text><text class="dgm-title lang-zh" x="170" y="20" text-anchor="middle">Post-norm（原始）</text><rect class="dgm-accent" x="110" y="206" width="120" height="34" rx="7"/><text class="dgm-text lang-en" x="170.0" y="227.0" text-anchor="middle">Sublayer</text><text class="dgm-text lang-zh" x="170.0" y="227.0" text-anchor="middle">子層</text><circle class="dgm-box" cx="170" cy="150" r="14"/><text class="dgm-text" x="170" y="155" text-anchor="middle">+</text><rect class="dgm-accent3" x="110" y="84" width="120" height="34" rx="7"/><text class="dgm-text" x="170.0" y="105.0" text-anchor="middle">LayerNorm</text><path class="dgm-line" d="M170 268 L170 242" marker-end="url(#ahpost-norm1)"/><path class="dgm-line" d="M170 206 L170 166" marker-end="url(#ahpost-norm1)"/><path class="dgm-line" d="M170 136 L170 120" marker-end="url(#ahpost-norm1)"/><path class="dgm-line" d="M170 84 L170 40" marker-end="url(#ahpost-norm1)"/><path class="dgm-line-2" d="M170 256 L60 256 L60 150 L154 150" marker-end="url(#ahpost-norm1)"/><text class="dgm-text-sm lang-en" x="50" y="110" text-anchor="middle">shortcut ends</text><text class="dgm-text-sm lang-zh" x="50" y="110" text-anchor="middle">捷徑止於</text><text class="dgm-text-sm lang-en" x="50" y="124" text-anchor="middle">at the norm</text><text class="dgm-text-sm lang-zh" x="50" y="124" text-anchor="middle">Norm</text></svg><svg viewBox="0 0 340 270" role="img" aria-label="Pre-norm residual block"><defs><marker id="ahpre-norm2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9aa7b4"/></marker></defs><text class="dgm-title lang-en" x="170" y="20" text-anchor="middle">Pre-norm (modern default)</text><text class="dgm-title lang-zh" x="170" y="20" text-anchor="middle">Pre-norm（現代預設）</text><rect class="dgm-accent3" x="110" y="206" width="120" height="34" rx="7"/><text class="dgm-text" x="170.0" y="227.0" text-anchor="middle">LayerNorm</text><rect class="dgm-accent" x="110" y="140" width="120" height="34" rx="7"/><text class="dgm-text lang-en" x="170.0" y="161.0" text-anchor="middle">Sublayer</text><text class="dgm-text lang-zh" x="170.0" y="161.0" text-anchor="middle">子層</text><circle class="dgm-box" cx="170" cy="84" r="14"/><text class="dgm-text" x="170" y="89" text-anchor="middle">+</text><path class="dgm-line" d="M170 268 L170 242" marker-end="url(#ahpre-norm2)"/><path class="dgm-line" d="M170 206 L170 176" marker-end="url(#ahpre-norm2)"/><path class="dgm-line" d="M170 140 L170 100" marker-end="url(#ahpre-norm2)"/><path class="dgm-line" d="M170 70 L170 40" marker-end="url(#ahpre-norm2)"/><path class="dgm-line-2" d="M170 256 L60 256 L60 84 L154 84" marker-end="url(#ahpre-norm2)"/><text class="dgm-text-sm lang-en" x="278" y="80" text-anchor="middle">clean path</text><text class="dgm-text-sm lang-zh" x="278" y="80" text-anchor="middle">從輸入到輸出</text><text class="dgm-text-sm lang-en" x="278" y="94" text-anchor="middle">input → output</text><text class="dgm-text-sm lang-zh" x="278" y="94" text-anchor="middle">暢通無阻</text></svg></div>
+        <figcaption><span class="lang-en">The green line is the residual shortcut. In pre-norm nothing sits on it, so gradients reach the early layers unchanged. That is why deep Transformers use it.</span><span class="lang-zh">綠線是殘差捷徑。在 pre-norm 中，捷徑上沒有任何運算，梯度可以原封不動傳到前面的層，因此深層 Transformer 都採用它。</span></figcaption>
+      </figure>
 
+      <div class="lang-en">
+      <h2>Step 5 — Position-wise feed-forward network</h2>
+      <p>After attention mixes information <em>across</em> tokens, an MLP transforms each token
+        <em>independently</em>. It expands to a wider hidden size (usually <code>4 × d_model</code>) and back:</p>
+      <p>$$ \text{FFN}(x) = \max(0,\, xW_1 + b_1)\,W_2 + b_2 $$</p>
+      </div>
+      <div class="lang-zh">
       <h2>步驟 5 — 逐位置的前饋網路</h2>
       <p>注意力在 token <em>之間</em>混合資訊之後，MLP 會<em>獨立地</em>轉換每一個 token。
         它先擴展到更寬的隱藏維度（通常是 <code>4 × d_model</code>）再縮回來：</p>
       <p>$$ \text{FFN}(x) = \max(0,\, xW_1 + b_1)\,W_2 + b_2 $$</p>
+      </div>
+
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Walk through one encoder layer</span><span class="lang-zh">逐步走過一個編碼器層</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <p class="try"><span class="lang-en">Step through the stages, then switch where the poke happens. Attention spreads a change to every token; the FFN never does. Numbers are computed live from small random weights.</span><span class="lang-zh">逐一切換各階段，再改變擾動的位置。注意力會把變化擴散到每個 token，FFN 則不會。數值由小型隨機權重即時計算。</span></p>
+        <div class="panels"><canvas id="layVal" role="img" aria-label="Walk through one encoder layer"></canvas><canvas id="layDelta" role="img" aria-label="Walk through one encoder layer"></canvas></div>
+        <div class="controls">
+          <div class="btn-row" id="layStage"><button class="btn" data-v="0"><span class="lang-en">X</span><span class="lang-zh">X</span></button><button class="btn" data-v="1"><span class="lang-en">Norm</span><span class="lang-zh">Norm</span></button><button class="btn on" data-v="2"><span class="lang-en">Attention</span><span class="lang-zh">注意力</span></button><button class="btn" data-v="3"><span class="lang-en">+ residual</span><span class="lang-zh">+ 殘差</span></button><button class="btn" data-v="4"><span class="lang-en">Norm</span><span class="lang-zh">Norm</span></button><button class="btn" data-v="5"><span class="lang-en">FFN</span><span class="lang-zh">FFN</span></button><button class="btn" data-v="6"><span class="lang-en">+ residual</span><span class="lang-zh">+ 殘差</span></button></div>
+          <label><span class="lang-en">Poke token</span><span class="lang-zh">擾動 token</span> <input type="range" id="layTok" min="1" max="5" step="1" value="3"><output id="layTokOut" for="layTok"></output></label>
+          <div class="btn-row" id="layAt"><button class="btn on" data-v="in"><span class="lang-en">Poke the input</span><span class="lang-zh">擾動輸入</span></button><button class="btn" data-v="ffn"><span class="lang-en">Poke just before the FFN</span><span class="lang-zh">在 FFN 之前擾動</span></button></div>
+        </div>
+        <div class="readout" id="layNote" aria-live="polite"></div>
       </div>
 
       <div class="lang-en">
@@ -295,8 +337,8 @@ print(layer(x).shape)                # -> torch.Size([2, 10, 128])
       <p>Self-attention compares every token to every other token, so cost is
         \(O(n^2 \cdot d)\) in both time and memory. For text that's fine; for
         <strong>images and 3D scenes</strong> where <code>n</code> can be tens of thousands of pixels/voxels,
-        full attention is prohibitive. That single fact is <em>why</em> BEVFormer and StreamPETR use the
-        efficient attention variants in the next chapter.</p>
+        full attention is prohibitive. That single fact is <em>why</em> BEVFormer samples a few
+        points per query, and why StreamPETR keeps its queries few. The next chapter covers the efficient variants.</p>
 
       <table>
         <thead><tr><th>Component</th><th>Mixes info…</th><th>Cost</th><th>Role</th></tr></thead>
@@ -313,7 +355,7 @@ print(layer(x).shape)                # -> torch.Size([2, 10, 128])
       <p>Self-attention 會拿每個 token 與所有其他 token 比較，因此時間與記憶體成本都是
         \(O(n^2 \cdot d)\)。對文字來說沒問題；但對於 <code>n</code> 可達數萬個像素/體素的
         <strong>影像與 3D 場景</strong>，完整注意力的成本高得無法接受。正是這個事實，
-        解釋了<em>為什麼</em> BEVFormer 與 StreamPETR 要使用下一章介紹的高效注意力變體。</p>
+        解釋了<em>為什麼</em> BEVFormer 每個 query 只取樣少數幾個點，而 StreamPETR 只使用少量 queries。下一章會介紹各種高效變體。</p>
 
       <table>
         <thead><tr><th>元件</th><th>混合資訊的方向</th><th>成本</th><th>角色</th></tr></thead>
@@ -324,6 +366,16 @@ print(layer(x).shape)                # -> torch.Size([2, 10, 128])
           <tr><td>位置編碼</td><td>—</td><td>O(n·d)</td><td>注入順序</td></tr>
         </tbody>
       </table>
+      </div>
+
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">How fast does n² grow?</span><span class="lang-zh">n² 成長有多快？</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div class="panels"><canvas id="costPlot" role="img" aria-label="How fast does n² grow?"></canvas><canvas id="costSq" role="img" aria-label="How fast does n² grow?"></canvas></div>
+        <div class="controls">
+          <label><span class="lang-en">Tokens n</span><span class="lang-zh">Token 數 n</span> <input type="range" id="costN" min="2" max="4.602" step="0.0001" value="3.7482"><output id="costNOut" for="costN"></output></label>
+          <div class="btn-row" id="costPre"><button class="btn" data-v="512"><span class="lang-en">Paragraph · 512</span><span class="lang-zh">一段文字 · 512</span></button><button class="btn" data-v="5600"><span class="lang-en">One camera · 5,600</span><span class="lang-zh">單一相機 · 5,600</span></button><button class="btn" data-v="33600"><span class="lang-en">Six cameras · 33,600</span><span class="lang-zh">六台相機 · 33,600</span></button></div>
+        </div>
+        <div class="readout"><span class="lang-en">Full attention: <b data-out="costPairs"></b> pairs, one 16-bit attention matrix = <b data-out="costMem"></b> per head. Sampling 4 points per query: <b data-out="costDef"></b> pairs.</span><span class="lang-zh">完整注意力：<b data-out="costPairs"></b> 個配對，單一 16-bit 注意力矩陣 = 每個 head <b data-out="costMem"></b>。每個 query 取樣 4 點：<b data-out="costDef"></b> 個配對。</span></div>
       </div>
 
       <div class="lang-en">
@@ -345,5 +397,6 @@ print(layer(x).shape)                # -> torch.Size([2, 10, 128])
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
   <script src="assets/site.js"></script>
+  <script src="assets/perception.js"></script>
 </body>
 </html>

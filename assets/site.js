@@ -31,21 +31,26 @@ const NAV = [
     links: [
       { href: "transformer.html", label: ["1 · Transformer Architecture", "1 · Transformer 架構"] },
       { href: "attention.html", label: ["2 · Attention Mechanisms", "2 · 注意力機制"] },
+      { href: "modern-transformer.html", label: ["3 · Modern Transformers", "3 · 現代 Transformer"] },
+      { href: "vit-detr.html", label: ["4 · Vision Transformers &amp; DETR", "4 · Vision Transformer 與 DETR"] },
     ],
   },
   {
     group: ["3D Perception", "3D 感知"],
     links: [
-      { href: "bevformer.html", label: ["3 · BEVFormer", "3 · BEVFormer"] },
-      { href: "streampetr.html", label: ["4 · StreamPETR", "4 · StreamPETR"] },
+      { href: "camera-geometry.html", label: ["5 · Camera Geometry &amp; 3D Metrics", "5 · 相機幾何與 3D 評估指標"] },
+      { href: "detr3d-petr.html", label: ["6 · DETR3D &amp; PETR", "6 · DETR3D 與 PETR"] },
+      { href: "bevformer.html", label: ["7 · BEVFormer", "7 · BEVFormer"] },
+      { href: "streampetr.html", label: ["8 · StreamPETR", "8 · StreamPETR"] },
+      { href: "lidar-fusion-occupancy.html", label: ["9 · LiDAR, Fusion &amp; Occupancy", "9 · LiDAR、融合與佔據網格"] },
     ],
   },
   {
     group: ["Depth-based BEV", "深度式 BEV"],
     links: [
       { href: "depth-bev.html", label: ["Overview · LSS vs BEVDepth", "總覽 · LSS 與 BEVDepth"] },
-      { href: "lss.html", label: ["5 · Lift-Splat-Shoot (LSS)", "5 · Lift-Splat-Shoot (LSS)"] },
-      { href: "bevdepth.html", label: ["6 · BEVDepth", "6 · BEVDepth"] },
+      { href: "lss.html", label: ["10 · Lift-Splat-Shoot (LSS)", "10 · Lift-Splat-Shoot (LSS)"] },
+      { href: "bevdepth.html", label: ["11 · BEVDepth", "11 · BEVDepth"] },
     ],
   },
   {

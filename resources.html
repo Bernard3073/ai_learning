@@ -19,7 +19,13 @@
       <div class="eyebrow">Appendix</div>
       <h1>Resources &amp; Glossary</h1>
       <p class="lead">Papers to read next, and a quick-reference for the jargon used throughout this site.</p>
-
+      </div>
+      <div class="lang-zh">
+      <div class="eyebrow">附錄</div>
+      <h1>資源與詞彙表</h1>
+      <p class="lead">接下來值得閱讀的論文，以及本網站所用術語的速查表。</p>
+      </div>
+      <div class="lang-en">
       <h2>Primary papers</h2>
       <div class="card">
         <h3>Attention Is All You Need</h3>
@@ -29,7 +35,7 @@
       <div class="card">
         <h3>Deformable DETR</h3>
         <p>Zhu et al., 2020 · <a href="https://arxiv.org/abs/2010.04159">arXiv:2010.04159</a><br>
-        Deformable attention + object queries for detection — the mechanism BEVFormer &amp; StreamPETR reuse.</p>
+        Deformable attention + object queries for detection — BEVFormer reuses the attention, and StreamPETR the object queries.</p>
       </div>
       <div class="card">
         <h3>DETR3D &amp; PETR</h3>
@@ -51,10 +57,6 @@
       </div>
       </div>
       <div class="lang-zh">
-      <div class="eyebrow">附錄</div>
-      <h1>資源與詞彙表</h1>
-      <p class="lead">接下來值得閱讀的論文，以及本網站所用術語的速查表。</p>
-
       <h2>主要論文</h2>
       <div class="card">
         <h3>Attention Is All You Need</h3>
@@ -64,7 +66,7 @@
       <div class="card">
         <h3>Deformable DETR</h3>
         <p>Zhu 等人，2020 · <a href="https://arxiv.org/abs/2010.04159">arXiv:2010.04159</a><br>
-        用於偵測的 deformable attention + object queries——BEVFormer 與 StreamPETR 沿用的機制。</p>
+        用於偵測的 deformable attention + object queries——BEVFormer 沿用前者，StreamPETR 沿用後者。</p>
       </div>
       <div class="card">
         <h3>DETR3D 與 PETR</h3>
@@ -85,6 +87,8 @@
         以物體為中心的時序建模。（本地副本：<a href="StreamPETR.pdf">StreamPETR.pdf</a>）</p>
       </div>
       </div>
+
+      <div class="card"><h3><span class="lang-en">Papers behind the newer chapters</span><span class="lang-zh">新章節的相關論文</span></h3><p><a href="https://arxiv.org/abs/2104.09864">RoFormer (RoPE)</a> · <a href="https://arxiv.org/abs/2305.13245">GQA</a> · <a href="https://arxiv.org/abs/2010.11929">ViT</a> · <a href="https://arxiv.org/abs/2005.12872">DETR</a> · <a href="https://arxiv.org/abs/1903.11027">nuScenes</a> · <a href="https://arxiv.org/abs/1812.05784">PointPillars</a> · <a href="https://arxiv.org/abs/2006.11275">CenterPoint</a> · <a href="https://arxiv.org/abs/2205.13542">BEVFusion</a> · <a href="https://arxiv.org/abs/2304.14365">Occ3D</a></p></div>
 
       <div class="lang-en">
       <h2>Glossary</h2>
@@ -107,20 +111,16 @@
           <tr><td>MLN</td><td>Motion-aware Layer Normalization — conditional LN driven by motion attributes.</td></tr>
           <tr><td>3D PE</td><td>3D Position Embedding (PETR) — encodes each pixel's 3D ray into the feature.</td></tr>
           <tr><td>NDS</td><td>nuScenes Detection Score — the benchmark's combined detection metric.</td></tr>
+          <tr><td>RoPE</td><td>Rotary position embedding: rotates Q and K so scores depend on relative offset.</td></tr>
+          <tr><td>KV cache</td><td>Stored keys and values of past tokens, so generation computes only the newest one.</td></tr>
+          <tr><td>GQA</td><td>Grouped-query attention: several query heads share one K/V head.</td></tr>
+          <tr><td>Hungarian matching</td><td>One-to-one assignment of predictions to ground truth used by the DETR family.</td></tr>
+          <tr><td>Intrinsics / extrinsics</td><td>Lens parameters K / camera pose on the vehicle (R, t).</td></tr>
+          <tr><td>Pillar / voxel</td><td>Full-height column / small 3D cell used to grid a point cloud.</td></tr>
+          <tr><td>Occupancy</td><td>Per-voxel prediction of free space or occupying class.</td></tr>
           <tr><td>FlashAttention</td><td>Exact attention computed in tiles to save memory; default in modern PyTorch.</td></tr>
         </tbody>
       </table>
-
-      <h2>Suggested order</h2>
-      <ol>
-        <li>Transformer → 2. Attention (esp. deformable) → 3. Deformable DETR → 4. DETR3D / PETR →
-            5. BEVFormer → 6. StreamPETR.</li>
-      </ol>
-
-      <div class="page-nav">
-        <a href="bevdepth.html"><span>← Previous</span> 6 · BEVDepth</a>
-        <a class="next" href="index.html"><span>Back to →</span> Home / Overview</a>
-      </div>
       </div>
       <div class="lang-zh">
       <h2>詞彙表</h2>
@@ -143,18 +143,32 @@
           <tr><td>MLN</td><td>運動感知層正規化（Motion-aware Layer Normalization）——由運動屬性驅動的條件式 LN。</td></tr>
           <tr><td>3D PE</td><td>3D 位置嵌入（PETR）——把每個像素的 3D 射線編碼進特徵中。</td></tr>
           <tr><td>NDS</td><td>nuScenes 偵測分數（nuScenes Detection Score）——該基準的綜合偵測指標。</td></tr>
+          <tr><td>RoPE</td><td>旋轉位置編碼：旋轉 Q 與 K，讓分數只取決於相對位移。</td></tr>
+          <tr><td>KV cache</td><td>儲存過去 token 的 keys 與 values，生成時只需計算最新的 token。</td></tr>
+          <tr><td>GQA</td><td>Grouped-query attention：多個 query head 共用一個 K/V head。</td></tr>
+          <tr><td>Hungarian matching</td><td>匈牙利匹配：DETR 家族使用的一對一預測與標註配對。</td></tr>
+          <tr><td>Intrinsics / extrinsics</td><td>內參為鏡頭參數 K；外參為相機在車上的位姿（R, t）。</td></tr>
+          <tr><td>Pillar / voxel</td><td>把點雲網格化的整高柱體 / 小型 3D 單元。</td></tr>
+          <tr><td>Occupancy</td><td>佔據網格：逐體素預測是空的，或被哪個類別佔據。</td></tr>
           <tr><td>FlashAttention</td><td>以分塊計算的精確注意力，可節省記憶體；現代 PyTorch 的預設做法。</td></tr>
         </tbody>
       </table>
-
-      <h2>建議閱讀順序</h2>
-      <ol>
-        <li>Transformer → 2. 注意力（特別是 deformable）→ 3. Deformable DETR → 4. DETR3D / PETR →
-            5. BEVFormer → 6. StreamPETR。</li>
-      </ol>
+      </div>
+      <div class="lang-en">
+      <h2>Suggested order</h2>
+      <p>Follow the chapter numbers: Transformer → Attention → Modern Transformers → ViT &amp; DETR → Camera Geometry → DETR3D &amp; PETR → BEVFormer → StreamPETR → LiDAR, Fusion &amp; Occupancy → LSS → BEVDepth.</p>
 
       <div class="page-nav">
-        <a href="bevdepth.html"><span>← 上一頁</span> 6 · BEVDepth</a>
+        <a href="bevdepth.html"><span>← Previous</span> 11 · BEVDepth</a>
+        <a class="next" href="index.html"><span>Back to →</span> Home / Overview</a>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <h2>建議閱讀順序</h2>
+      <p>依章節編號閱讀：Transformer → 注意力 → 現代 Transformer → ViT 與 DETR → 相機幾何 → DETR3D 與 PETR → BEVFormer → StreamPETR → LiDAR、融合與佔據網格 → LSS → BEVDepth。</p>
+
+      <div class="page-nav">
+        <a href="bevdepth.html"><span>← 上一頁</span> 11 · BEVDepth</a>
         <a class="next" href="index.html"><span>回到 →</span> 首頁 / 總覽</a>
       </div>
       </div>

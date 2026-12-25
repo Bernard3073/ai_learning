@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="title-zh" content="6 · DETR3D 與 PETR · 機器學習筆記" />
+  <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
+  <title>6 · DETR3D &amp; PETR · ML Study Notes</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+</head>
+<body>
+  <button class="menu-toggle" aria-label="Menu">☰</button>
+  <aside id="sidebar"></aside>
+  <main>
+    <article>
+      <div class="lang-en">
+      <div class="eyebrow">Chapter 6 · 3D Perception</div>
+      <h1>DETR3D &amp; PETR</h1>
+      </div>
+      <div class="lang-zh">
+      <div class="eyebrow">第 6 章 · 3D 感知</div>
+      <h1>DETR3D 與 PETR</h1>
+      </div>
+      <div class="lang-en">
+<p class="lead">Both papers bring DETR's <strong>sparse object queries</strong> to multi-camera 3D without building a BEV map. They differ in one thing: how a 3D query meets 2D pixels. PETR is also the “PETR” inside StreamPETR.</p>
+<h2>Two directions for the same handshake</h2>
+<div class="grid"><div class="card"><h3>DETR3D: 3D → 2D</h3><p>Each query holds a 3D point. Project it into the cameras and read the feature there. <em>The query goes to the images.</em></p></div><div class="card"><h3>PETR: 2D → 3D</h3><p>Each pixel gets an embedding of its 3D ray. Queries use ordinary cross-attention. <em>The images come to the query.</em></p></div></div>
+<h2>DETR3D: project, sample, refine</h2>
+<p>Each of a few hundred queries decodes a 3D <strong>reference point</strong> \(c_i = \Phi_{ref}(q_i)\). Every decoder layer then does the following:</p>
+<ol><li><strong>Project</strong> \(c_i\) into all cameras, and mask the ones that cannot see it.</li><li><strong>Sample</strong> one feature per camera and feature level by bilinear interpolation.</li><li><strong>Average</strong> the samples and add them to the query.</li><li><strong>Refine</strong> \(c_i\), so that the next layer projects a better point.</li></ol>
+<p>This is cheap, but brittle. Each query reads a single point per camera, so if the reference point or the calibration is a little off, it reads background.</p>
+<h2>PETR: put the ray into the pixel</h2>
+<p>PETR removes the projection step. For each pixel it takes \(D\) points along the ray, moves them into the shared 3D frame, and encodes them with an MLP \(\psi\):</p>
+<p>$$ \text{PE}_{3d}(u,v) = \psi\big([\,p_1, \dots, p_D\,]\big), \qquad p_d = T_{cam}^{ego}\,K^{-1}\,[\,u d,\; v d,\; d\,]^\top $$</p>
+<p>Adding this to the image feature makes the token position-aware. A plain DETR decoder with global cross-attention can then match queries to pixels by geometry, softly and without a lookup.</p>
+      </div>
+      <div class="lang-zh">
+<p class="lead">兩篇論文都把 DETR 的<strong>稀疏 object queries</strong> 帶進多相機 3D，而且不需要建立 BEV 地圖。差別只有一點：3D query 如何與 2D 像素相遇。PETR 也正是 StreamPETR 名稱中的「PETR」。</p>
+<h2>同一次握手，兩種方向</h2>
+<div class="grid"><div class="card"><h3>DETR3D：3D → 2D</h3><p>每個 query 帶有一個 3D 點，把它投影到相機中，讀取該處的特徵。<em>query 走向影像。</em></p></div><div class="card"><h3>PETR：2D → 3D</h3><p>每個像素都加上其 3D 射線的嵌入，queries 使用一般的 cross-attention。<em>影像走向 query。</em></p></div></div>
+<h2>DETR3D：投影、取樣、精修</h2>
+<p>數百個 queries 各自解碼出一個 3D <strong>參考點</strong> \(c_i = \Phi_{ref}(q_i)\)。接著每個解碼器層執行：</p>
+<ol><li><strong>投影</strong>：把 \(c_i\) 投影到所有相機，並遮罩看不到它的相機。</li><li><strong>取樣</strong>：在每台相機的每個特徵層級，以雙線性插值讀取一個特徵。</li><li><strong>平均</strong>：對取樣結果取平均，加到 query 上。</li><li><strong>精修</strong>：更新 \(c_i\)，讓下一層投影更準確的點。</li></ol>
+<p>這種做法很便宜，但也很脆弱。每個 query 在每台相機只讀取一個點，只要參考點或校正稍有偏差，讀到的就是背景。</p>
+<h2>PETR：把射線放進像素</h2>
+<p>PETR 移除了投影步驟。它沿著每個像素的射線取 \(D\) 個點，轉換到共用的 3D 座標系，再用 MLP \(\psi\) 編碼：</p>
+<p>$$ \text{PE}_{3d}(u,v) = \psi\big([\,p_1, \dots, p_D\,]\big), \qquad p_d = T_{cam}^{ego}\,K^{-1}\,[\,u d,\; v d,\; d\,]^\top $$</p>
+<p>把它加到影像特徵後，token 就具備位置感知。一般的 DETR 解碼器只要做全域 cross-attention，就能依幾何關係以軟性方式匹配 queries 與像素，不需要查找。</p>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Hard lookup vs. soft matching</span><span class="lang-zh">硬性查找 vs. 軟性匹配</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <p class="try"><span class="lang-en">Start with DETR3D and raise the error to 2 m: the single sample slides off the object. Switch to PETR: attention gets weaker but still covers it. Drag the object into the overlap and both cameras respond. The PETR scores come from ray-to-point distance, a stand-in for the learned embedding.</span><span class="lang-zh">先用 DETR3D 並把誤差調到 2 公尺：唯一的取樣點會滑出物體。切換到 PETR：注意力變弱，但仍能涵蓋物體。把物體拖到重疊區域，兩台相機都會有反應。這裡的 PETR 分數以射線到點的距離計算，用來代替學習到的嵌入。</span></p>
+        <div class="panels"><canvas id="spTop" role="img" aria-label="Hard lookup vs. soft matching"></canvas><canvas id="spCam" role="img" aria-label="Hard lookup vs. soft matching"></canvas></div>
+        <div class="controls">
+          <div class="btn-row" id="spMode"><button class="btn on" data-v="detr3d"><span class="lang-en">DETR3D</span><span class="lang-zh">DETR3D</span></button><button class="btn" data-v="petr"><span class="lang-en">PETR</span><span class="lang-zh">PETR</span></button></div>
+          <label><span class="lang-en">Reference-point error</span><span class="lang-zh">參考點誤差</span> <input type="range" id="spErr" min="0" max="4" step="0.5" value="0"><output id="spErrOut" for="spErr"></output></label>
+        </div>
+        <div class="readout" id="spOut" aria-live="polite"></div>
+      </div>
+      <pre><code class="language-python">import torch
+
+def frustum_points(H, W, stride, depths, K, cam2ego):
+    """3D points along each feature pixel's ray, in the ego frame: (H, W, D, 3)"""
+    v, u, d = torch.meshgrid((torch.arange(H) + .5) * stride, (torch.arange(W) + .5) * stride,
+                             depths, indexing="ij")
+    cam = torch.stack([u * d, v * d, d], -1) @ torch.linalg.inv(K).T     # pixel + depth -&gt; camera
+    return cam @ cam2ego[:3, :3].T + cam2ego[:3, 3]                      # camera -&gt; ego
+
+D, C = 64, 256
+mlp = torch.nn.Sequential(torch.nn.Linear(D * 3, 1024), torch.nn.ReLU(), torch.nn.Linear(1024, C))
+K = torch.tensor([[557., 0., 352.], [0., 557., 128.], [0., 0., 1.]])
+pts = frustum_points(16, 44, 16, torch.linspace(1, 61, D), K, torch.eye(4))
+pe = mlp(pts.flatten(-2) / 61.2)       # real PETR normalises by the detection range, then applies inverse sigmoid
+print(pe.shape)                        # torch.Size([16, 44, 256]) -&gt; add to the image features
+</code></pre>
+      <div class="lang-en">
+<table><thead><tr><th></th><th>DETR3D</th><th>PETR</th><th>BEVFormer</th></tr></thead><tbody><tr><td>Queries</td><td>sparse (objects)</td><td>sparse (objects)</td><td>dense (map cells)</td></tr><tr><td>Where the geometry lives</td><td>explicit projection</td><td>embedding on the features</td><td>explicit projection</td></tr><tr><td>How it reads the image</td><td>1 point per camera and level</td><td>global attention</td><td>deformable samples around projected points</td></tr><tr><td>Tolerates point error</td><td>poorly</td><td>well</td><td>partly, through learned offsets</td></tr><tr><td>Cost of reading</td><td>lowest</td><td>highest</td><td>middle</td></tr></tbody></table><div class="callout tip"><span class="tag">Where this leads</span>Keep PETR's sparse queries and 3D embedding, then carry the best queries from frame to frame: that is <a href="streampetr.html">StreamPETR</a>.</div>
+<h2>Self-check</h2>
+<details class="qa"><summary>Does PETR estimate depth?</summary><p>No. It encodes many candidate depths along the ray at once. The decoder works out where the object is by combining queries, image content and overlapping views.</p></details>
+<details class="qa"><summary>Why does PETR work across cameras without special handling?</summary><p>All rays are expressed in one shared ego frame, so pixels in different cameras that look at the same place get similar embeddings.</p></details>
+<details class="qa"><summary>Does either method use deformable attention?</summary><p>No. DETR3D samples exactly one projected point with no learned offsets, and PETR uses global attention.</p></details>
+      </div>
+      <div class="lang-zh">
+<table><thead><tr><th></th><th>DETR3D</th><th>PETR</th><th>BEVFormer</th></tr></thead><tbody><tr><td>Queries</td><td>稀疏（物體）</td><td>稀疏（物體）</td><td>密集（地圖單元）</td></tr><tr><td>幾何資訊的位置</td><td>顯式投影</td><td>特徵上的嵌入</td><td>顯式投影</td></tr><tr><td>讀取影像的方式</td><td>每台相機、每個層級 1 個點</td><td>全域注意力</td><td>在投影點周圍做 deformable 取樣</td></tr><tr><td>對參考點誤差的容忍度</td><td>差</td><td>好</td><td>部分（靠學習到的偏移）</td></tr><tr><td>讀取成本</td><td>最低</td><td>最高</td><td>中等</td></tr></tbody></table><div class="callout tip"><span class="tag">接下來</span>保留 PETR 的稀疏 queries 與 3D 嵌入，再把最好的 queries 逐幀傳遞下去，就是 <a href="streampetr.html">StreamPETR</a>。</div>
+<h2>自我檢測</h2>
+<details class="qa"><summary>PETR 會估計深度嗎？</summary><p>不會。它一次編碼射線上的許多候選深度，由解碼器結合 queries、影像內容與重疊視角來判斷物體的位置。</p></details>
+<details class="qa"><summary>為什麼 PETR 不需特別處理就能跨相機運作？</summary><p>所有射線都表示在同一個自車座標系中，因此不同相機中看向同一處的像素會得到相似的嵌入。</p></details>
+<details class="qa"><summary>兩者有使用 deformable attention 嗎？</summary><p>都沒有。DETR3D 只取樣一個投影點，沒有學習到的偏移；PETR 使用全域注意力。</p></details>
+      </div>
+
+      <div class="lang-en">
+      <div class="page-nav">
+        <a href="camera-geometry.html"><span>← Previous</span> 5 · Camera Geometry &amp; 3D Metrics</a>
+        <a class="next" href="bevformer.html"><span>Next →</span> 7 · BEVFormer</a>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <div class="page-nav">
+        <a href="camera-geometry.html"><span>← 上一頁</span> 5 · 相機幾何與 3D 評估指標</a>
+        <a class="next" href="bevformer.html"><span>下一頁 →</span> 7 · BEVFormer</a>
+      </div>
+      </div>
+    </article>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <script src="assets/site.js"></script>
+  <script src="assets/perception.js"></script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="title-zh" content="5 · 相機幾何與 3D 評估指標 · 機器學習筆記" />
+  <script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang");if(l==="zh"){document.documentElement.classList.add("lang-zh-mode");document.documentElement.lang="zh-Hant";}}catch(e){}</script>
+  <title>5 · Camera Geometry &amp; 3D Metrics · ML Study Notes</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+</head>
+<body>
+  <button class="menu-toggle" aria-label="Menu">☰</button>
+  <aside id="sidebar"></aside>
+  <main>
+    <article>
+      <div class="lang-en">
+      <div class="eyebrow">Chapter 5 · 3D Perception</div>
+      <h1>Camera Geometry &amp; 3D Metrics</h1>
+      </div>
+      <div class="lang-zh">
+      <div class="eyebrow">第 5 章 · 3D 感知</div>
+      <h1>相機幾何與 3D 評估指標</h1>
+      </div>
+      <div class="lang-en">
+<p class="lead">Every model in the following chapters uses the same three tools: <strong>coordinate frames</strong>, the <strong>projection</strong> from a 3D point to a pixel, and a <strong>score</strong> for 3D boxes. Learn them once here.</p>
+<h2>Four coordinate frames</h2>
+<p>A 3D point is only meaningful together with its frame. Moving between frames is a rigid transform \(T = [R \mid t]\), written as a 4×4 matrix so transforms can be chained by multiplication.</p>
+      </div>
+      <div class="lang-zh">
+<p class="lead">後續章節的每個模型都用到相同的三項工具：<strong>座標系</strong>、從 3D 點到像素的<strong>投影</strong>，以及 3D 框的<strong>評分方式</strong>。在這裡一次學會。</p>
+<h2>四個座標系</h2>
+<p>3D 點必須搭配座標系才有意義。座標系之間的轉換是剛性變換 \(T = [R \mid t]\)，寫成 4×4 矩陣，就能用乘法串接。</p>
+      </div>
+      <figure>
+        <div class="panels"><svg viewBox="0 0 340 250" role="img" aria-label="Coordinate frame chain"><defs><marker id="ahcoordinate11" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9aa7b4"/></marker></defs><rect class="dgm-box" x="8" y="10" width="140" height="36" rx="7"/><text class="dgm-text lang-en" x="78.0" y="32.0" text-anchor="middle">Global (map)</text><text class="dgm-text lang-zh" x="78.0" y="32.0" text-anchor="middle">全域（地圖）</text><rect class="dgm-accent3" x="8" y="72" width="140" height="36" rx="7"/><text class="dgm-text lang-en" x="78.0" y="94.0" text-anchor="middle">Ego vehicle</text><text class="dgm-text lang-zh" x="78.0" y="94.0" text-anchor="middle">自車</text><rect class="dgm-accent" x="8" y="134" width="140" height="36" rx="7"/><text class="dgm-text lang-en" x="78.0" y="156.0" text-anchor="middle">Camera</text><text class="dgm-text lang-zh" x="78.0" y="156.0" text-anchor="middle">相機</text><rect class="dgm-accent2" x="8" y="196" width="140" height="36" rx="7"/><text class="dgm-text lang-en" x="78.0" y="218.0" text-anchor="middle">Image (pixels)</text><text class="dgm-text lang-zh" x="78.0" y="218.0" text-anchor="middle">影像（像素）</text><path class="dgm-line" d="M78 46 L78 70" marker-end="url(#ahcoordinate11)"/><path class="dgm-line" d="M78 108 L78 132" marker-end="url(#ahcoordinate11)"/><path class="dgm-line" d="M78 170 L78 194" marker-end="url(#ahcoordinate11)"/><text class="dgm-text-sm lang-en" x="90" y="62" text-anchor="start">ego pose (changes every frame)</text><text class="dgm-text-sm lang-zh" x="90" y="62" text-anchor="start">自車位姿（每幀改變）</text><text class="dgm-text-sm lang-en" x="90" y="124" text-anchor="start">extrinsics (fixed on the car)</text><text class="dgm-text-sm lang-zh" x="90" y="124" text-anchor="start">外參（固定在車上）</text><text class="dgm-text-sm lang-en" x="90" y="186" text-anchor="start">intrinsics K (fixed in the lens)</text><text class="dgm-text-sm lang-zh" x="90" y="186" text-anchor="start">內參 K（由鏡頭決定）</text></svg><svg viewBox="0 0 340 250" role="img" aria-label="A 3D box and its parameters"><defs><marker id="aha12" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9aa7b4"/></marker></defs><text class="dgm-title lang-en" x="170" y="20" text-anchor="middle">A 3D box = 7 numbers + velocity</text><text class="dgm-title lang-zh" x="170" y="20" text-anchor="middle">3D 框 = 7 個數字 + 速度</text><path class="dgm-accent" d="M70 120 L190 90 L270 120 L150 156 Z"/><path class="dgm-line" d="M70 120 L70 178 L150 214 L150 156 M150 214 L270 178 L270 120" style="stroke:#6ea8fe"/><circle cx="170" cy="150" r="4" fill="#f0a36b"/><text class="dgm-text-sm" x="170" y="140" text-anchor="middle">(x, y, z)</text><text class="dgm-text-sm lang-en" x="218" y="212" text-anchor="middle">length l</text><text class="dgm-text-sm lang-zh" x="218" y="212" text-anchor="middle">長 l</text><text class="dgm-text-sm lang-en" x="96" y="212" text-anchor="middle">width w</text><text class="dgm-text-sm lang-zh" x="96" y="212" text-anchor="middle">寬 w</text><text class="dgm-text-sm lang-en" x="292" y="152" text-anchor="middle">height h</text><text class="dgm-text-sm lang-zh" x="292" y="152" text-anchor="middle">高 h</text><path class="dgm-line-2" d="M230 105 L306 77" marker-end="url(#aha12)"/><text class="dgm-text-sm lang-en" x="290" y="64" text-anchor="middle">velocity v</text><text class="dgm-text-sm lang-zh" x="290" y="64" text-anchor="middle">速度 v</text><text class="dgm-text-sm lang-en" x="62" y="84" text-anchor="middle">yaw θ: heading</text><text class="dgm-text-sm lang-zh" x="62" y="84" text-anchor="middle">偏航角 θ：朝向</text><text class="dgm-text-sm lang-en" x="62" y="98" text-anchor="middle">seen from above</text><text class="dgm-text-sm lang-zh" x="62" y="98" text-anchor="middle">由上往下看</text></svg></div>
+        <figcaption><span class="lang-en">Left: the chain from the world to a pixel. Right: what a detector must output for each object. Roll and pitch are usually ignored because cars stay on the road.</span><span class="lang-zh">左：從世界到像素的轉換鏈。右：偵測器對每個物體必須輸出的內容。通常忽略 roll 與 pitch，因為車輛都在路面上。</span></figcaption>
+      </figure>
+      <div class="lang-en">
+<h2>Pinhole projection</h2>
+<p>The camera looks along \(+Z\). Divide by depth, scale by the focal length \(f\) (in pixels), and shift to the image centre \((c_x, c_y)\):</p>
+<p>$$ Z\begin{pmatrix}u\\v\\1\end{pmatrix} = \underbrace{\begin{pmatrix}f_x&0&c_x\\0&f_y&c_y\\0&0&1\end{pmatrix}}_{K} \begin{pmatrix}X\\Y\\Z\end{pmatrix}, \qquad u = f_x\frac{X}{Z} + c_x $$</p>
+<p>The division by \(Z\) is where depth is lost. Every point on the same ray lands on the same pixel, and that is the whole difficulty of camera-only 3D detection.</p>
+      </div>
+      <div class="lang-zh">
+<h2>針孔投影</h2>
+<p>相機朝 \(+Z\) 方向看。先除以深度，再乘上焦距 \(f\)（以像素為單位），最後平移到影像中心 \((c_x, c_y)\)：</p>
+<p>$$ Z\begin{pmatrix}u\\v\\1\end{pmatrix} = \underbrace{\begin{pmatrix}f_x&0&c_x\\0&f_y&c_y\\0&0&1\end{pmatrix}}_{K} \begin{pmatrix}X\\Y\\Z\end{pmatrix}, \qquad u = f_x\frac{X}{Z} + c_x $$</p>
+<p>深度就是在除以 \(Z\) 時遺失的。同一條射線上的每個點都落在同一個像素，這正是純相機 3D 偵測的根本難題。</p>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">Pinhole camera and the lost depth</span><span class="lang-zh">針孔相機與遺失的深度</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <p class="try"><span class="lang-en">Change depth and focal length: both change the size in the image, so a network that ignores f can confuse “closer” with “more zoomed in”. That is why BEVDepth feeds camera parameters to its depth head.</span><span class="lang-zh">改變深度與焦距：兩者都會改變影像中的大小，因此忽略 f 的網路會分不清「比較近」與「放大倍率較高」。這就是 BEVDepth 把相機參數送進深度頭的原因。</span></p>
+        <div class="panels"><canvas id="pinTop" role="img" aria-label="Pinhole camera and the lost depth"></canvas><canvas id="pinImg" role="img" aria-label="Pinhole camera and the lost depth"></canvas></div>
+        <div class="controls">
+          <label><span class="lang-en">Sideways X</span><span class="lang-zh">橫向 X</span> <input type="range" id="pinX" min="-8" max="8" step="0.5" value="3"><output id="pinXOut" for="pinX"></output></label>
+          <label><span class="lang-en">Depth Z</span><span class="lang-zh">深度 Z</span> <input type="range" id="pinZ" min="6" max="28" step="1" value="14"><output id="pinZOut" for="pinZ"></output></label>
+          <label><span class="lang-en">Focal length f</span><span class="lang-zh">焦距 f</span> <input type="range" id="pinF" min="700" max="2000" step="50" value="1250"><output id="pinFOut" for="pinF"></output></label>
+          <label class="chk"><input type="checkbox" id="pinTwin" checked> <span class="lang-en">Show a look-alike</span><span class="lang-zh">顯示分身</span></label>
+        </div>
+        <div class="readout" id="pinOut" aria-live="polite"></div>
+      </div>
+      <pre><code class="language-python">import numpy as np
+
+K = np.array([[1266., 0., 800.], [0., 1266., 450.], [0., 0., 1.]])   # intrinsics
+# camera axes: x right, y down, z forward.   ego axes: x forward, y left, z up
+R = np.array([[0., -1., 0.], [0., 0., -1.], [1., 0., 0.]])           # ego -&gt; camera rotation
+cam_pos = np.array([1.7, 0., 1.5])                                   # camera position in ego frame
+
+def project(p_ego):
+    p_cam = R @ (np.asarray(p_ego) - cam_pos)
+    if p_cam[2] &lt;= 0:                    # behind the camera: must be checked BEFORE dividing
+        return None
+    uvw = K @ p_cam
+    return uvw[:2] / uvw[2], p_cam[2]    # pixel and depth
+
+print(project([21.7, 2.0, 0.5]))         # 20 m ahead, 2 m left, 1 m below the camera
+# pixel (673.4, 513.3), depth 20.0
+</code></pre>
+      <div class="lang-en">
+<p>How each method deals with the missing depth:</p><table><thead><tr><th>Method</th><th>Answer to “how far?”</th></tr></thead><tbody><tr><td>LSS / BEVDepth</td><td>predict a depth distribution for each pixel</td></tr><tr><td>BEVFormer</td><td>start from known 3D points and project them into the images</td></tr><tr><td>DETR3D</td><td>the same, but with one point per object query</td></tr><tr><td>PETR</td><td>give each pixel an embedding of its whole ray</td></tr><tr><td>LiDAR</td><td>measure it</td></tr></tbody></table>
+<h2>Scoring 3D detections: nuScenes mAP and NDS</h2>
+<p>The nuScenes benchmark (6 cameras, 1 LiDAR, 5 radars, 10 object classes) differs from 2D detection in two ways:</p>
+<ul><li><strong>Matching uses centre distance</strong> on the ground plane, not IoU. AP is averaged over thresholds of 0.5, 1, 2 and 4 m. Small objects such as pedestrians would get zero IoU from a tiny offset.</li><li><strong>True positives get five error scores</strong>, measured at the 2 m threshold: translation (mATE, m), scale (mASE, 1 − IoU), orientation (mAOE, rad), velocity (mAVE, m/s) and attribute (mAAE, 1 − accuracy).</li></ul>
+<p>The <strong>nuScenes Detection Score</strong> combines them, with half of the weight on mAP:</p>
+<p>$$ \text{NDS} = \frac{1}{10}\Big[\,5\cdot \text{mAP} + \sum_{\text{mTP}} \big(1 - \min(1, \text{mTP})\big)\Big] $$</p>
+      </div>
+      <div class="lang-zh">
+<p>各種方法如何處理遺失的深度：</p><table><thead><tr><th>方法</th><th>如何回答「有多遠？」</th></tr></thead><tbody><tr><td>LSS / BEVDepth</td><td>為每個像素預測深度分佈</td></tr><tr><td>BEVFormer</td><td>從已知的 3D 點出發，投影到影像中</td></tr><tr><td>DETR3D</td><td>相同做法，但每個 object query 只用一個點</td></tr><tr><td>PETR</td><td>為每個像素加上整條射線的嵌入</td></tr><tr><td>LiDAR</td><td>直接量測</td></tr></tbody></table>
+<h2>3D 偵測的評分：nuScenes mAP 與 NDS</h2>
+<p>nuScenes 基準（6 台相機、1 台 LiDAR、5 台雷達、10 種物體類別）與 2D 偵測有兩點不同：</p>
+<ul><li><strong>以中心距離配對</strong>：使用地平面上的距離，而不是 IoU。AP 對 0.5、1、2、4 公尺四個閾值取平均。若用 IoU，行人這類小物體只要稍微偏移，IoU 就會變成零。</li><li><strong>True positive 另有五項誤差</strong>，在 2 公尺閾值下計算：位置（mATE，公尺）、尺寸（mASE，1 − IoU）、朝向（mAOE，弧度）、速度（mAVE，公尺/秒）與屬性（mAAE，1 − 準確率）。</li></ul>
+<p><strong>nuScenes 偵測分數（NDS）</strong>將它們合併，其中 mAP 佔一半權重：</p>
+<p>$$ \text{NDS} = \frac{1}{10}\Big[\,5\cdot \text{mAP} + \sum_{\text{mTP}} \big(1 - \min(1, \text{mTP})\big)\Big] $$</p>
+      </div>
+      <div class="demo">
+        <div class="demo-head"><h4><span class="lang-en">NDS calculator</span><span class="lang-zh">NDS 計算機</span></h4><span class="badge"><span class="lang-en">Interactive</span><span class="lang-zh">互動</span></span></div>
+        <div id="ndsBars"></div>
+        <div class="controls">
+          <label><span class="lang-en">mAP</span><span class="lang-zh">mAP</span> <input type="range" id="ndsMap" min="0" max="1" step="0.01" value="0.45"><output id="ndsMapOut" for="ndsMap"></output></label>
+          <label><span class="lang-en">mATE (m)</span><span class="lang-zh">mATE（m）</span> <input type="range" id="ndsT" min="0" max="1.5" step="0.01" value="0.6"><output id="ndsTOut" for="ndsT"></output></label>
+          <label><span class="lang-en">mASE</span><span class="lang-zh">mASE</span> <input type="range" id="ndsS" min="0" max="1" step="0.01" value="0.26"><output id="ndsSOut" for="ndsS"></output></label>
+          <label><span class="lang-en">mAOE (rad)</span><span class="lang-zh">mAOE（rad）</span> <input type="range" id="ndsO" min="0" max="1.5" step="0.01" value="0.4"><output id="ndsOOut" for="ndsO"></output></label>
+          <label><span class="lang-en">mAVE (m/s)</span><span class="lang-zh">mAVE（m/s）</span> <input type="range" id="ndsVe" min="0" max="1.5" step="0.01" value="1.2"><output id="ndsVeOut" for="ndsVe"></output></label>
+          <label><span class="lang-en">mAAE</span><span class="lang-zh">mAAE</span> <input type="range" id="ndsA" min="0" max="1" step="0.01" value="0.2"><output id="ndsAOut" for="ndsA"></output></label>
+        </div>
+        <div class="readout"><span class="lang-en">NDS = <b data-out="ndsOut"></b>. The default is a made-up single-frame detector: its velocity error is above 1 m/s, so that term scores zero. Drop mAVE to 0.3 and see how much temporal modeling is worth.</span><span class="lang-zh">NDS = <b data-out="ndsOut"></b>。預設值是虛構的單幀偵測器：速度誤差超過 1 m/s，因此該項得零分。把 mAVE 降到 0.3，看看時序建模值多少分。</span></div>
+      </div>
+      <div class="lang-en">
+<h2>Self-check</h2>
+<details class="qa"><summary>Intrinsics or extrinsics: which change when you swap the lens? When you remount the camera?</summary><p>A new lens changes the intrinsics K. Remounting changes the extrinsics (R, t).</p></details>
+<details class="qa"><summary>Why check the sign of depth before dividing?</summary><p>A point behind the camera has negative Z. After the division it can still land inside the image, so it would look like a valid projection.</p></details>
+<details class="qa"><summary>Why do temporal models gain more NDS than mAP?</summary><p>Velocity cannot be measured from one frame. History lowers mAVE directly, and that term counts in NDS but not in mAP.</p></details>
+      </div>
+      <div class="lang-zh">
+<h2>自我檢測</h2>
+<details class="qa"><summary>更換鏡頭時改變的是內參還是外參？重新安裝相機呢？</summary><p>更換鏡頭會改變內參 K；重新安裝會改變外參（R, t）。</p></details>
+<details class="qa"><summary>為什麼除法之前要先檢查深度的正負號？</summary><p>相機後方的點 Z 為負值，相除後仍可能落在影像範圍內，看起來就像有效的投影。</p></details>
+<details class="qa"><summary>為什麼時序模型在 NDS 上的提升大於 mAP？</summary><p>單幀無法量測速度。加入歷史資訊能直接降低 mAVE，而這一項計入 NDS，卻不計入 mAP。</p></details>
+      </div>
+
+      <div class="lang-en">
+      <div class="page-nav">
+        <a href="vit-detr.html"><span>← Previous</span> 4 · Vision Transformers &amp; DETR</a>
+        <a class="next" href="detr3d-petr.html"><span>Next →</span> 6 · DETR3D &amp; PETR</a>
+      </div>
+      </div>
+      <div class="lang-zh">
+      <div class="page-nav">
+        <a href="vit-detr.html"><span>← 上一頁</span> 4 · Vision Transformer 與 DETR</a>
+        <a class="next" href="detr3d-petr.html"><span>下一頁 →</span> 6 · DETR3D 與 PETR</a>
+      </div>
+      </div>
+    </article>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <script src="assets/site.js"></script>
+  <script src="assets/perception.js"></script>
+</body>
+</html>
